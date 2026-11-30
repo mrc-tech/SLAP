@@ -8,6 +8,7 @@
 
 
 // INITIAL DEFs:
+// --- BEGIN: defs.h ---
 #ifndef SLAP_DEFS
 #define SLAP_DEFS
 
@@ -22,14 +23,14 @@
         #define TYPE long double
         #define SLAP_FORMAT "%Lf" // L maiuscola per i long double
         
-        // In MS-DOS long double è spesso 80-bit.
-        // LDBL_EPSILON è circa 1.08e-19. 
+        // In MS-DOS long double e' spesso 80-bit.
+        // LDBL_EPSILON e' circa 1.08e-19. 
         // Moltiplichiamo per 10 o 100 per avere una tolleranza sicura per gli arrotondamenti.
         #define SLAP_MIN_COEF (LDBL_EPSILON * 100.0L) 
         /* Se fai operazioni su una matrice (es. Gauss-Jordan o decomposizione QR), gli errori in 
-		virgola mobile si accumulano a ogni moltiplicazione e addizione. Se la tua matrice è, per 
-		esempio, 10x10 o 50x50, il rumore di fondo crescerà. Usare Epsilon * 100 (che per un double 
-		moderno equivale a dire "considera zero tutto ciò che è più piccolo di ~2e-14") garantisce 
+		virgola mobile si accumulano a ogni moltiplicazione e addizione. Se la tua matrice e', per 
+		esempio, 10x10 o 50x50, il rumore di fondo crescera'. Usare Epsilon * 100 (che per un double 
+		moderno equivale a dire "considera zero tutto cio' che e' piu' piccolo di ~2e-14") garantisce 
 		che l'algoritmo non scambi del rumore di arrotondamento per un pivot valido, 
 		evitando divisioni disastrose.*/
         #define SLAP_ALMOST_ZERO 1.0e-50 // FARE MEGLIO!!!!!!!!!!!
@@ -38,8 +39,8 @@
         #define TYPE double
         #define SLAP_FORMAT "%lf" // l minuscola per i double
         
-        // Nei sistemi moderni double è 64-bit.
-        // DBL_EPSILON è circa 2.22e-16.
+        // Nei sistemi moderni double e' 64-bit.
+        // DBL_EPSILON e' circa 2.22e-16.
         #define SLAP_MIN_COEF (DBL_EPSILON * 100.0)
         #define SLAP_ALMOST_ZERO 1.0e-100 // FARE MEGLIO!!!!!!!!!!!
         
@@ -72,8 +73,10 @@
 
 
 #endif // SLAP_DEFS
+// --- END: defs.h ---
 
 // CORE:
+// --- BEGIN: datatype.h ---
 /*
 	Simple Linear Algebra Package (SLAP)
 	data type definition
@@ -153,7 +156,7 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...) {
 	int i;
 	mat *m = mat_new(num_rows, num_cols);
 	if(!m) return NULL; // Controllo di sicurezza aggiuntivo
-	va_start(valist, num_cols); // L'ultimo parametro fisso è num_cols
+	va_start(valist, num_cols); // L'ultimo parametro fisso e' num_cols
 	for (i=0; i<num_rows*num_cols; i++) {
 		// Usa esplicitamente TYPE per far coincidere le dimensioni sullo stack
 		m->data[i] = (TYPE)va_arg(valist, TYPE); 
@@ -192,6 +195,8 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...) {
 
 
 #endif // SLAP_DATATYPE
+// --- END: datatype.h ---
+// --- BEGIN: basicops.h ---
 /*
 	Simple Linear Algebra Package (SLAP)
 	basic operations
@@ -228,7 +233,7 @@ short mat_equal(const mat* m1, const mat* m2, TYPE tolerance)
 {
 	// return 1 if m1 = m2, else returns 0
 	int i;
-	if(m1==NULL || m2==NULL) return 0; // basta che uno è nullo per dire che sono diversi
+	if(m1==NULL || m2==NULL) return 0; // basta che uno e' nullo per dire che sono diversi
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)) return 0; // check dimensions
 	for(i=0; i<m1->n_rows*m1->n_cols; i++){
 		if(fabs(m1->data[i] - m2->data[i]) > tolerance) return 0;
@@ -357,7 +362,7 @@ mat* mat_mul(const mat* m1, const mat* m2)
 	mat *m;
 	int r, c, i;
 	TYPE m1_val; // valore temporaneo per ridurre il numero di moltiplicazioni
-	if(!(m1->n_cols == m2->n_rows)){ // Controllo compatibilità dimensioni
+	if(!(m1->n_cols == m2->n_rows)){ // Controllo compatibilita' dimensioni
 //		SLAP_ERROR(CANNOT_MULTIPLY);
 		return NULL;
 	}
@@ -366,7 +371,7 @@ mat* mat_mul(const mat* m1, const mat* m2)
 	for(r=0; r<m1->n_rows; r++){ // Cicli ottimizzati per Cache (Row-Major): R -> I -> C
 		for(i=0; i<m1->n_cols; i++){
 			m1_val = m1->data[r*m1->n_cols+i]; // Questo valore rimane costante per tutto l'ultimo ciclo
-			if (fabs(m1_val) < SLAP_ALMOST_ZERO) continue; // Ottimizzazione: se m1_val è "zero", possiamo saltare l'intera riga. Questo accelera incredibilmente il calcolo con matrici sparse o triangolari.
+			if (fabs(m1_val) < SLAP_ALMOST_ZERO) continue; // Ottimizzazione: se m1_val e' "zero", possiamo saltare l'intera riga. Questo accelera incredibilmente il calcolo con matrici sparse o triangolari.
 			for(c=0; c<m2->n_cols; c++){ // prima questo era messo tra "r" e "i"
 				m->data[r*m->n_cols+c] += m1_val * m2->data[i*m2->n_cols+c];
 			}
@@ -410,6 +415,8 @@ mat* mat_eye(unsigned int size)
 
 
 #endif // SLAP_BASICOPS
+// --- END: basicops.h ---
+// --- BEGIN: strmod.h ---
 /*
 	matrix structure modification
 */
@@ -610,8 +617,10 @@ mat* mat_catver(unsigned int N, mat **marr)
 
 
 #endif // SLAP_STRMOD
+// --- END: strmod.h ---
 
 // DECOMPOSITIONS:
+// --- BEGIN: LUp.h ---
 /*
 	LU factorialization (or decomposition) with partial pivoting
 	
@@ -624,6 +633,130 @@ mat* mat_catver(unsigned int N, mat **marr)
 #ifndef SLAP_LUP
 #define SLAP_LUP
 
+// --- BEGIN: Gauss.h ---
+/*
+	Gauss Elimination
+*/
+#ifndef SLAP_GAUSS
+#define SLAP_GAUSS
+
+
+
+int mat_row_smul_r(mat *m, unsigned int row, TYPE num)
+{
+	int i;
+	if(row >= m->n_rows){
+//		SLAP_FERROR(CANNOT_ROW_MULTIPLY, row, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_cols; i++) m->data[row*m->n_cols+i] *= num;
+	return 1;
+}
+
+int mat_col_smul_r(mat *m, unsigned int col, TYPE num)
+{
+	int i;
+	if(col >= m->n_cols){
+//		SLAP_FERROR(CANNOT_COL_MULTIPLY, row, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+col] *= num;
+	return 1;
+}
+
+
+int mat_row_addrow_r(mat *m, unsigned int where, unsigned int row, TYPE multiplier)
+{
+	int i = 0;
+	if(where >= m->n_rows || row >= m->n_rows){
+//		SLAP_ERROR(CANNOT_ADD_TO_ROW, multiplier, row, where, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_cols; i++) m->data[where*m->n_cols+i] += multiplier * m->data[row*m->n_cols+i];
+	return 1;
+}
+
+
+int mat_row_swap_r(mat *m, unsigned int row1, unsigned int row2)
+{
+	// swap two rows of matrix m
+	int i;
+	TYPE tmp;
+	if(row1 >= m->n_rows || row2 >= m->n_rows){
+//		SLAP_ERROR(CANNOT_SWAP_ROWS, row1, row2, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_cols; i++){
+		tmp = m->data[row2*m->n_cols+i];
+		m->data[row2*m->n_cols+i] = m->data[row1*m->n_cols+i];
+		m->data[row1*m->n_cols+i] = tmp;
+	}
+	return 1;
+}
+
+
+// Finds the first non-zero element on the col column, under the row row.
+// Used to determine the pivot
+// If not pivot is found, returns -1
+inline int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
+{
+	int i;
+	for(i=row; i<m->n_rows; i++) if(fabs(m->data[i*m->n_cols+col]) > SLAP_ALMOST_ZERO) return i;
+	return -1;
+}
+
+// Find the max element from the column "col" under the row "row"
+// This is needed to pivot in Gauss-Jordan elimination
+// Return the maximum pivot for numerical stability. If pivot is not found, return -1
+int mat_pivot_maxid(const mat *m, unsigned int col, unsigned int row)
+{
+	int i, maxi;
+	TYPE micol;
+	TYPE max = fabs(m->data[row*m->n_cols+col]);
+	maxi = row;
+	for(i=row; i<m->n_rows; i++){
+		micol = fabs(m->data[i*m->n_cols+col]);
+		if(micol > max){
+			max = micol;
+			maxi = i;
+		}
+	}
+	return(max < SLAP_ALMOST_ZERO) ? -1 : maxi;
+}
+
+
+// Retrieves the matrix in Row Echelon form using Gauss Elimination (Row Echelon Form (REF))
+mat *mat_GaussJordan(const mat *m)
+{
+	mat *r = mat_copy(m);
+	int i=0, j=0, k, pivot;
+	while(j < r->n_cols && i < r->n_rows){
+		// Find the pivot - the first non-zero entry in the first column of the matrix
+		pivot = mat_pivot_maxid(r, j, i);
+		if(pivot<0){ // All elements on the column are zeros
+			j++; // Move to the next column without doing anything
+			continue;
+		}
+		if(pivot != i) mat_row_swap_r(r, i, pivot); // We interchange rows moving the pivot to the first row that doesn't have already a pivot in place
+		mat_row_smul_r(r, i, 1.0/r->data[i*r->n_cols+j]); // Multiply each element in the pivot row by the inverse of the pivot
+		for(k=i+1; k<r->n_rows; k++){
+			if(fabs(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
+				mat_row_addrow_r(r, k, i, -(r->data[k*r->n_cols+j])); // We add multiplies of the pivot so every element on the column equals 0
+			}
+		}
+		i++; j++;
+	}
+	return r;
+}
+
+
+
+
+
+
+
+#endif // SLAP_GAUSS
+// --- END: Gauss.h ---
 
 
 typedef struct _mat_lup {
@@ -810,6 +943,8 @@ mat *solve_lu(const mat_lup *lu, const mat* b)
 
 #endif // SLAP_LUP
 
+// --- END: LUp.h ---
+// --- BEGIN: QR.h ---
 /*
 	QR decomposition
 */
@@ -990,6 +1125,8 @@ mat_qr* mat_qr_solve(const mat *m)
 
 
 #endif // SLAP_QR
+// --- END: QR.h ---
+// --- BEGIN: conjgrad.h ---
 /*
 	Conjugate gradient solver
 */
@@ -1110,142 +1247,214 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 
 
 #endif // SLAP_CONJ_GRAD
+// --- END: conjgrad.h ---
 
 // OPERATIONS:
+// --- BEGIN: FUN.h ---
 /*
 	matrix functions
 */
 #ifndef SLAP_FUN
 #define SLAP_FUN
 
+// --- BEGIN: mul.h ---
+// --- efficient matrix multiplication ---
 
-#endif // SLAP_FUN
-
-// SOLVERS:
-/*
-	Gauss Elimination
-*/
-#ifndef SLAP_GAUSS
-#define SLAP_GAUSS
-
-
-
-int mat_row_smul_r(mat *m, unsigned int row, TYPE num)
+mat* mat_mul_cache1(const mat* m1, const mat* m2)
 {
-	int i;
-	if(row >= m->n_rows){
-//		SLAP_FERROR(CANNOT_ROW_MULTIPLY, row, m->num_rows);
-		return 0;
+	// multiply two matrices
+	// cache optimization with loop interchanging
+	mat *m;
+	int r, c, i;
+	if(!(m1->n_cols == m2->n_rows)){
+//		SLAP_ERROR(CANNOT_MULTIPLY);
+		return NULL;
 	}
-	for(i=0; i<m->n_cols; i++) m->data[row*m->n_cols+i] *= num;
-	return 1;
-}
-
-int mat_col_smul_r(mat *m, unsigned int col, TYPE num)
-{
-	int i;
-	if(col >= m->n_cols){
-//		SLAP_FERROR(CANNOT_COL_MULTIPLY, row, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+col] *= num;
-	return 1;
-}
-
-
-int mat_row_addrow_r(mat *m, unsigned int where, unsigned int row, TYPE multiplier)
-{
-	int i = 0;
-	if(where >= m->n_rows || row >= m->n_rows){
-//		SLAP_ERROR(CANNOT_ADD_TO_ROW, multiplier, row, where, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_cols; i++) m->data[where*m->n_cols+i] += multiplier * m->data[row*m->n_cols+i];
-	return 1;
-}
-
-
-int mat_row_swap_r(mat *m, unsigned int row1, unsigned int row2)
-{
-	// swap two rows of matrix m
-	int i;
-	TYPE tmp;
-	if(row1 >= m->n_rows || row2 >= m->n_rows){
-//		SLAP_ERROR(CANNOT_SWAP_ROWS, row1, row2, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_cols; i++){
-		tmp = m->data[row2*m->n_cols+i];
-		m->data[row2*m->n_cols+i] = m->data[row1*m->n_cols+i];
-		m->data[row1*m->n_cols+i] = tmp;
-	}
-	return 1;
-}
-
-
-// Finds the first non-zero element on the col column, under the row row.
-// Used to determine the pivot
-// If not pivot is found, returns -1
-inline int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
-{
-	int i;
-	for(i=row; i<m->n_rows; i++) if(fabs(m->data[i*m->n_cols+col]) > SLAP_ALMOST_ZERO) return i;
-	return -1;
-}
-
-// Find the max element from the column "col" under the row "row"
-// This is needed to pivot in Gauss-Jordan elimination
-// Return the maximum pivot for numerical stability. If pivot is not found, return -1
-int mat_pivot_maxid(const mat *m, unsigned int col, unsigned int row)
-{
-	int i, maxi;
-	TYPE micol;
-	TYPE max = fabs(m->data[row*m->n_cols+col]);
-	maxi = row;
-	for(i=row; i<m->n_rows; i++){
-		micol = fabs(m->data[i*m->n_cols+col]);
-		if(micol > max){
-			max = micol;
-			maxi = i;
-		}
-	}
-	return(max < SLAP_ALMOST_ZERO) ? -1 : maxi;
-}
-
-
-// Retrieves the matrix in Row Echelon form using Gauss Elimination (Row Echelon Form (REF))
-mat *mat_GaussJordan(const mat *m)
-{
-	mat *r = mat_copy(m);
-	int i=0, j=0, k, pivot;
-	while(j < r->n_cols && i < r->n_rows){
-		// Find the pivot - the first non-zero entry in the first column of the matrix
-		pivot = mat_pivot_maxid(r, j, i);
-		if(pivot<0){ // All elements on the column are zeros
-			j++; // Move to the next column without doing anything
-			continue;
-		}
-		if(pivot != i) mat_row_swap_r(r, i, pivot); // We interchange rows moving the pivot to the first row that doesn't have already a pivot in place
-		mat_row_smul_r(r, i, 1.0/r->data[i*r->n_cols+j]); // Multiply each element in the pivot row by the inverse of the pivot
-		for(k=i+1; k<r->n_rows; k++){
-			if(fabs(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
-				mat_row_addrow_r(r, k, i, -(r->data[k*r->n_cols+j])); // We add multiplies of the pivot so every element on the column equals 0
+	m = mat_new(m1->n_rows, m2->n_cols); // also set all values to zero
+	for(r=0; r<m->n_rows; r++){
+		for(i=0; i<m1->n_cols; i++){ // swapped with the for below
+			for(c=0; c<m->n_cols; c++){
+				m->data[r*m->n_cols+c] += m1->data[r*m1->n_cols+i] * m2->data[i*m2->n_cols+c];
 			}
 		}
-		i++; j++;
 	}
-	return r;
+	
+	return m;
 }
 
 
+int mat_mul_Hadamard_r(mat* A, mat* B)
+{
+	// tensor inner product (element-wise)
+	// put the result into A (reference)
+	int i;
+	if((A->n_rows != B->n_rows) || (A->n_cols != B->n_cols)) return 0; // dimension of A and B must be the same
+	for(i=0; i<A->n_rows*A->n_cols; i++){
+		A->data[i] *= B->data[i];
+	}
+	return 1;
+}
+// --- END: mul.h ---
+// --- BEGIN: det.h ---
+
+TYPE mat_det(const mat *m)
+{
+	mat_lup *lu;
+	TYPE det = 1.0;
+	unsigned int i;
+	
+	if (m->n_rows != m->n_cols) return 0.0; // Solo matrici quadrate
+	
+	lu = mat_lup_solve(m);
+	if(!lu) return 0.0; // Matrice singolare (non invertibile/degenere)
+	
+	for(i=0; i<lu->U->n_rows; i++){
+		det *= lu->U->data[i * lu->U->n_cols + i];
+	}
+	
+	// Se il numero di permutazioni delle righe e' dispari, il segno si inverte
+	if(lu->num_permutations % 2 != 0){
+		det = -det;
+	}
+	
+	mat_lup_free(lu);
+	return det;
+}
 
 
+// --- END: det.h ---
+// --- BEGIN: inv.h ---
+
+mat* mat_inv(const mat *m) {
+	mat_lup *lu;
+	mat *inv, *e, *col_inv;
+	unsigned int i, j;
+	
+	if(m->n_rows != m->n_cols) return NULL;
+	
+	lu = mat_lup_solve(m);
+	if(!lu) return NULL; // Matrice singolare
+	
+	inv = mat_new(m->n_rows, m->n_cols);
+	e = mat_new(m->n_rows, 1);
+	
+	for(i=0; i<m->n_cols; i++){
+		// Genera il vettore colonna base e_i
+		for(j=0; j<m->n_rows; j++){
+			e->data[j] = (i == j) ? 1.0 : 0.0;
+		}
+		
+		// Risolve il sistema per trovare la colonna i-esima dell'inversa
+		col_inv = solve_lu(lu, e);
+		
+		if(col_inv){
+			// Copia la soluzione nel posto giusto all'interno di inv
+			for(j=0; j<m->n_rows; j++){
+				inv->data[j * inv->n_cols + i] = col_inv->data[j];
+			}
+			mat_free(col_inv);
+		}
+	}
+	
+	mat_free(e);
+	mat_lup_free(lu);
+	return inv;
+}
 
 
+// --- END: inv.h ---
+// --- BEGIN: exp.h ---
+/*
+	matrix exponent exp(A)
+*/
+// --- END: exp.h ---
+// --- BEGIN: conj.h ---
+/*
+	Conjugate matrix
+*/
+// --- END: conj.h ---
+// --- BEGIN: norm.h ---
+// matrix norm
 
-#endif // SLAP_GAUSS
+double mat_norm_col(const mat *m)
+{
+	// matrix norm: max column sum
+	double sum;
+	double max = 0; // max sum
+	int r,c;
+	
+	for(c=0; c<m->n_cols; c++){
+		sum = 0;
+		for(r=0; r<m->n_rows; r++){
+			sum += fabs(m->data[r*m->n_cols+c]);
+		}
+		if(sum > max) max = sum; // update max
+	}
+	
+	return max;
+}
+
+
+double mat_norm_row(const mat *m)
+{
+	// matrix norm: max row sum
+	double sum;
+	double max = 0; // max sum
+	int r,c;
+	
+	for(r=0; r<m->n_rows; r++){
+		sum = 0;
+		for(c=0; c<m->n_cols; c++){
+			sum += fabs(m->data[r*m->n_cols+c]);
+		}
+		if(sum > max) max = sum; // update max
+	}
+	
+	return max;
+}
+
+
+double mat_norm_Frobenius(const mat *m)
+{
+	// matrix norm: Frobenius
+	mat *tmp = mat_transpose(m);
+	tmp = mat_mul(m,tmp);
+	double res = mat_trace(tmp);
+	mat_free(tmp);
+	return res;
+}
+
+// --- END: norm.h ---
+// --- BEGIN: vec_prod.h ---
+/*
+	vector product
+	multiply two vector (row or column vector) with dimension 3 (1x3 or 3x1)
+*/
+mat* vec_prod(const mat *u, const mat *v) // CHIAMARE LA FUNZIONE "cross" ?????????????!!!!!!!!!!!!!
+{
+	mat* w;
+	if((u->n_rows != v->n_rows) || (u->n_cols != v->n_cols)) return NULL; // ERROR!! must be same size
+	if((u->n_rows != 1) && (u->n_cols != 1)) return NULL; // u must be a vector (at least one dimension have to be 1)
+	if((v->n_rows != 1) && (v->n_cols != 1)) return NULL; // v must be a vector (at least one dimension have to be 1)
+	if((mat_size(u) < 3) || (mat_size(u) < 3)) return NULL; // not big enough
+	if(u->n_rows > u->n_cols) w = mat_new(3,1); // row vector
+	else w = mat_new(1,3); // column vector
+	
+	w->data[0] = u->data[1]*v->data[2] - u->data[2]*v->data[1];
+	w->data[1] = u->data[2]*v->data[0] - u->data[0]*v->data[2];
+	w->data[2] = u->data[0]*v->data[1] - u->data[1]*v->data[0];
+	
+	return w;
+}
+// --- END: vec_prod.h ---
+
+#endif // SLAP_FUN
+// --- END: FUN.h ---
+
+// SOLVERS:
 
 // EIGEN:
+// --- BEGIN: eigen_qr.h ---
 /*
 	Eigen-analysis using QR decomposition
 */
@@ -1299,6 +1508,8 @@ mat* eigen_qr(const mat *m, TYPE tolerance, int max_iter)
 
 
 #endif // SLAP_EIGEN_QR
+// --- END: eigen_qr.h ---
+// --- BEGIN: eigen_iterative.h ---
 /*
 	Eigen-analysis using iterative methods
 */
@@ -1369,9 +1580,11 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, int max
 
 
 #endif // SLAP_EIGEN_ITERATIVE
+// --- END: eigen_iterative.h ---
 
 
 // UTILITIES:
+// --- BEGIN: utils.h ---
 #ifndef SLAP_UTILS
 #define SLAP_UTILS
 
@@ -1408,6 +1621,8 @@ mat* mat_fromfilename(const char *file)
 }
 
 #endif // SLAP_UTILS
+// --- END: utils.h ---
+// --- BEGIN: random.h ---
 /*
 	random number generator
 
@@ -1425,6 +1640,8 @@ mat* mat_fromfilename(const char *file)
 
 
 #endif // SLAP_RANDOM
+// --- END: random.h ---
+// --- BEGIN: constant.h ---
 /*
 	scientific constants
 */
@@ -1436,4 +1653,5 @@ mat* mat_fromfilename(const char *file)
 #define FI 1.61803398875 // golden ratio
 
 #endif // SLAP_CONSTANTS
+// --- END: constant.h ---
 
