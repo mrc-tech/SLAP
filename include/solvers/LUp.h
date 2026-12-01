@@ -72,43 +72,94 @@ int mat_absmaxr(const mat *m, unsigned int k)
 mat_lup* mat_lup_solve(const mat *m)
 {
 	// perform the LU(P) factorization
-	mat *L, *U, *P;
-	unsigned int j,i;
-	int pivot;
-	unsigned int num_permutations = 0;
-	TYPE mul;
+	mat_lup *lu;
+	unsigned int n, i, j, k, pivot_row;
+	TYPE max_val, val, factor;
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	if(m->n_rows != m->n_cols){
 //		SLAP_ERROR(CANNOT_LU_MATRIX_SQUARE, m->num_rows, m-> num_cols);
+		SLAP_SET_ERR(SLAP_ERR_DIM);
 		return NULL;
 	}
-	L = mat_new(m->n_rows, m->n_rows);
-	U = mat_copy(m);
-	P = mat_eye(m->n_rows);
 	
-	for(j=0; j<U->n_cols; j++){
-		// Retrieves the row with the biggest element for column (j)
-		pivot = mat_absmaxr(U, j);
-		if(fabs(U->data[pivot*U->n_cols+j]) < SLAP_ALMOST_ZERO){ // evita la divisione per zero
+	n = m->n_rows;
+	lu = (mat_lup *)malloc(sizeof(mat_lup));
+	if(!lu){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+	
+	lu->L = mat_eye(m->n_rows); // mat_new(m->n_rows, m->n_rows); ?? tanto e' sempre quadrata...
+	lu->U = mat_copy(m);
+	lu->P = mat_eye(m->n_rows);
+	lu->num_permutations = 0;
+	if(!lu->L || !lu->U || !lu->P){ mat_lup_free(lu); return NULL; }
+	
+	for(k=0; k<m->n_cols; k++){
+		/* Partial pivoting */
+		// Retrieves the row with the biggest element for column (k)
+		pivot_row = k;
+		max_val = fabs(lu->U->data[k * n + k]); // ATTENZIONE A FABS
+		for(i=k+1; i<m->n_rows; i++){
+			val = fabs(lu->U->data[i * n + k]); // ATTENZIONE A FABS
+			if(val > max_val){ max_val = val; pivot_row = i; }
+		}
+		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
 //			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
-			mat_free(L); mat_free(U); mat_free(P); // Evita il memory leak liberando la memoria prima di uscire
+			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
+			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
 			return NULL;
 		}
-		if(pivot!=(int)j){ /* ATTENZIONE!!! cast da unsigned a signed int: possibile overflow? */
+		if(pivot_row != k){
 			// Pivots LU and P accordingly to the rule
-			mat_row_swap_r(U, j, pivot);
-			mat_row_swap_r(L, j, pivot);
-			mat_row_swap_r(P, j, pivot);
-			num_permutations++; // Keep the number of permutations to easily calculate the determinant sign afterwards
+			mat_swaprows(lu->U, k, pivot_row);
+			mat_swaprows(lu->P, k, pivot_row);
+			for(j=0; j<k; j++) SLAP_SWAP(lu->L->data[k*m->n_rows+j], lu->L->data[pivot_row*m->n_rows+j]); /* Swap already computed columns of L */
+			lu->num_permutations++; // Keep the number of permutations to easily calculate the determinant sign afterwards
 		}
-		for(i=j+1; i<U->n_rows; i++){
-			mul = U->data[i*U->n_cols+j] / U->data[j*U->n_cols+j];
-			mat_row_addrow_r(U, i, j, -mul); // Building the U upper rows
-			L->data[i*L->n_cols+j] = mul; // Store the multiplier in L
+		for(i=k+1; i<m->n_rows; i++){
+			factor = lu->U->data[i*m->n_rows+k] / lu->U->data[k*m->n_rows+k];
+			lu->L->data[i*m->n_rows+k] = factor;
+			lu->U->data[i*m->n_rows+k] = (TYPE)0.0;
+			for(j=k+1; j<m->n_rows; j++) lu->U->data[i*m->n_rows+j] -= factor * lu->U->data[k*m->n_rows+j];
 		}
 	}
-	mat_setdiag(L, 1.0); // set the diagonal to 1.0
+//	mat_setdiag(L, 1.0); // set the diagonal to 1.0
+	SLAP_SET_ERR(SLAP_OK);
+	return lu;
+}
+
+mat *mat_solve_lup(const mat_lup *lu, const mat *b)
+{
+	// dovrebbe sostituire la funzione solve_lu e funzioni ausiliarie
+	mat *pb, *y, *x;
+	unsigned int n, i, j;
+	TYPE sum;
 	
-	return mat_lup_new(L, U, P, num_permutations);
+	if(!lu || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	n = lu->U->n_rows;
+	if(b->n_rows != n || b->n_cols != 1){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+	
+	pb = mat_mul(lu->P, b);
+	y = mat_new(n, 1);
+	x = mat_new(n, 1);
+	if(!pb || !y || !x){ mat_free(pb); mat_free(y); mat_free(x); return NULL; }
+	
+	/* Forward substitution: L * y = P * b (L has unit diagonal) */
+	for(i=0; i<n; i++){
+		sum = pb->data[i];
+		for(j=0; j<i; j++) sum -= lu->L->data[i*n+j] * y->data[j];
+		y->data[i] = sum;
+	}
+	
+	/* Backward substitution: U * x = y */
+	for(i=n; i-->0; ) {
+		sum = y->data[i];
+		for(j=i+1; j<n; j++) sum -= lu->U->data[i*n+j] * x->data[j];
+		x->data[i] = sum / lu->U->data[i*n+i];
+    }
+    
+	mat_free(pb);
+	mat_free(y);
+	SLAP_SET_ERR(SLAP_OK);
+	return x;
 }
 
 
