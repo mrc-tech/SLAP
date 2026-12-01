@@ -122,7 +122,7 @@ mat* mat_new_diag(unsigned int n, TYPE data[])
 
 
 
-mat* mat_cathor(int N, mat **marr) // NON VERIFICATO!!!!!!
+mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 {
 	// concatenate matrices horizontally (same number of rows, aumented number of columns)
 	mat *m;

@@ -5,11 +5,11 @@
 #define SLAP_EIGEN_QR
 
 
-mat* eigen_qr(const mat *m, TYPE tolerance, int max_iter)
+mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 {
 	mat *A, *diag;
 	mat_qr *qr;
-	int i, r, c;
+	unsigned int i, r, c;
 	short converged;
 	
 	if(m->n_rows != m->n_cols) {

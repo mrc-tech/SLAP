@@ -5,7 +5,7 @@ mat* mat_mul_cache1(const mat* m1, const mat* m2)
 	// multiply two matrices
 	// cache optimization with loop interchanging
 	mat *m;
-	int r, c, i;
+	unsigned int r, c, i;
 	if(!(m1->n_cols == m2->n_rows)){
 //		SLAP_ERROR(CANNOT_MULTIPLY);
 		return NULL;
@@ -27,7 +27,7 @@ int mat_mul_Hadamard_r(mat* A, mat* B)
 {
 	// tensor inner product (element-wise)
 	// put the result into A (reference)
-	int i;
+	unsigned int i;
 	if((A->n_rows != B->n_rows) || (A->n_cols != B->n_cols)) return 0; // dimension of A and B must be the same
 	for(i=0; i<A->n_rows*A->n_cols; i++){
 		A->data[i] *= B->data[i];

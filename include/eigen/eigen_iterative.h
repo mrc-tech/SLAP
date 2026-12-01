@@ -7,7 +7,7 @@
 
 
 
-TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, int max_iter) 
+TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, unsigned int max_iter) 
 {
 	/* * Trova l'autovalore dominante e il suo autovettore.
 	 * A: Matrice quadrata
@@ -15,9 +15,9 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, int max
 	 * tolerance: Tolleranza per la convergenza (es. 1e-6)
 	 * max_iter: Limite di sicurezza (es. 1000)
 	 */
-	int n = A->n_rows;
+	unsigned int n = A->n_rows;
 	mat *v, *w;
-	int i, r, c, iter;
+	unsigned int i, r, c, iter;
 	TYPE lambda = 0.0, lambda_old = 1.0, norm;
 
 	if(A->n_rows != A->n_cols) return 0.0; // Solo matrici quadrate

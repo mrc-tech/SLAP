@@ -46,7 +46,7 @@ void mat_lup_free(mat_lup* lu)
 int mat_setdiag(mat *m, TYPE value)
 {
 	// Sets all elements of the matrix to given value
-	int i;
+	unsigned int i;
 	if(m->n_rows != m->n_cols){ /* SLAP_ERROR(CANNOT_SET_DIAG, value); */ return 0; }
 	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+i] = value;
 	return 1;
@@ -56,7 +56,7 @@ int mat_setdiag(mat *m, TYPE value)
 int mat_absmaxr(const mat *m, unsigned int k)
 {
 	// Finds the id of the max on the column (starting from k -> num_rows)
-	int i;
+	unsigned int i;
 	TYPE max = fabs(m->data[k*m->n_cols+k]);
 	int maxIdx = k;
 	for(i=k+1; i<m->n_rows; i++){
@@ -73,7 +73,8 @@ mat_lup* mat_lup_solve(const mat *m)
 {
 	// perform the LU(P) factorization
 	mat *L, *U, *P;
-	int j,i, pivot;
+	unsigned int j,i;
+	int pivot;
 	unsigned int num_permutations = 0;
 	TYPE mul;
 	if(m->n_rows != m->n_cols){
@@ -92,7 +93,7 @@ mat_lup* mat_lup_solve(const mat *m)
 			mat_free(L); mat_free(U); mat_free(P); // Evita il memory leak liberando la memoria prima di uscire
 			return NULL;
 		}
-		if(pivot!=j){
+		if(pivot!=(int)j){ /* ATTENZIONE!!! cast da unsigned a signed int: possibile overflow? */
 			// Pivots LU and P accordingly to the rule
 			mat_row_swap_r(U, j, pivot);
 			mat_row_swap_r(L, j, pivot);
@@ -130,7 +131,7 @@ mat_lup* mat_lup_solve(const mat *m)
 mat *solvefwd_lu(const mat *L, const mat *b)
 {
 	mat *x = mat_new(L->n_cols, 1);
-	int i,j;
+	unsigned int i, j;
 	TYPE tmp;
 	for(i=0; i<L->n_cols; i++){
 		tmp = b->data[i*b->n_cols];
@@ -158,7 +159,7 @@ mat *solvefwd_lu(const mat *L, const mat *b)
 mat *solvebck_lu(const mat *U, const mat *b)
 {
 	mat *x = mat_new(U->n_cols, 1);
-	int i = U->n_cols, j;
+	unsigned int i = U->n_cols, j;
 	TYPE tmp;
 	while(i-- > 0){
 		tmp = b->data[i*b->n_cols];

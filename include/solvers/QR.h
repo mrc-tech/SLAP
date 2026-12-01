@@ -68,7 +68,7 @@ void mat_qr_free(mat_qr *qr)
 
 mat_qr* mat_qr_solve(const mat *m) 
 {
-	int i, j, k;
+	unsigned int i, j, k;
 	unsigned int rows;
 	unsigned int cols;
 	mat_qr *qr;
