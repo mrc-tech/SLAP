@@ -151,7 +151,8 @@ void main()
 		- [ ] Gibs rotations? Rotazioni di Givens? <!-- Sono eccellenti per annullare singoli elementi (utili per matrici sparse o a banda), ma per matrici dense piene, Householder richiede meno operazioni matematiche (Flops). -->
 		- [ ] Dimensioni incoerenti di qr->R: mat_qr_solve alloca R come m->n_rows x m->n_cols, ma poi la indicizza ovunque con passo cols `(k * cols + j)`. Su una matrice rettangolare 5 x 3 spreca memoria e rompe mat_mul(qr->Q, qr->R) (che fallisce perché Q è 5 x 3 e R è 5 x 3 invece di 3 x 3). Alloca qr->R = mat_new(cols, cols);
 	- [x] Cholesky factorization
-	- [ ] Singular Value Decomposition (SVD) <!-- Solitamente si riduce la matrice a forma bidiagonale (con Householder) e poi si applica un algoritmo QR iterativo implicito. Richiede molta memoria allocata per matrici di grosse dimensioni. La PCA invece sarà un gioco da ragazzi una volta che avrai un calcolatore affidabile di autovalori/autovettori o SVD (basta centrare i dati e calcolare la decomposizione). -->
+	- [x] Singular Value Decomposition (SVD)
+		- [x] Rango numerico tramite SVD
 	- [ ] Principal Component Analysis (PCA)
 	- [ ] ...
 - [ ] **SOLVER**
@@ -183,6 +184,7 @@ void main()
 		- [ ] Fast matrix multiplication
 	- [ ] inverse
 		- [ ] matrice aggiunta e determinante
+		- [x] pseudoinversa di Moore-Penrose (aggiunta in `SVD`)
 	- [ ] positive defined check
 		- [ ] Eigenvalues? <!-- in realta' e' lento in questo modo. Usare altri metodi -->
 		- [ ] Cholesky

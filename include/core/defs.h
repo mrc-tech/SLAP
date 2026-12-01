@@ -111,7 +111,8 @@ typedef enum {
 	SLAP_ERR_OVERFLOW,
 	SLAP_ERR_SINGULAR,
 	SLAP_ERR_NOT_VECTOR,
-	SLAP_ERR_NOT_SPD  // Matrice non simmetrica o non definita positiva (Cholesky)
+	SLAP_ERR_NOT_SPD,  // Matrice non simmetrica o non definita positiva (Cholesky)
+	SLAP_ERR_CONVERGENCE   /* Algoritmo iterativo non convergente */
 } slap_error_t;
 
 extern int slap_errno;

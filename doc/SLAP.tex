@@ -1194,6 +1194,38 @@ Nota pratica per la manutenzione della libreria: nei file \texttt{basicops.h}, \
 
 \subsection{Singular value decomposition (SVD)}
 
+Solitamente si riduce la matrice a forma bidiagonale (con Householder) e poi si applica un algoritmo QR iterativo implicito. Richiede molta memoria allocata per matrici di grosse dimensioni. La PCA invece sarà un gioco da ragazzi una volta che avrai un calcolatore affidabile di autovalori/autovettori o SVD (basta centrare i dati e calcolare la decomposizione).
+
+
+Per aggiungere la Singular Value Decomposition (SVD) a SLAP senza appesantire la libreria o compromettere la compatibilità con compilatori C89/MS-DOS, la scelta migliore è l'algoritmo One-Sided Jacobi (metodo di Hestenes) nella variante Thin (Economy) SVD.
+
+Perché One-Sided Jacobi rispetto ad altre strade
+
+\begin{itemize}
+\item Evita l'instabilità di $A^T A$: calcolare la SVD passando dagli autovalori di $A^T A$ eleva al quadrato il numero di condizionamento ($\kappa(A^T A) = \kappa(A)^2$), dimezzando le cifre significative e rendendo il metodo inutilizzabile su matrici mal condizionate. Inoltre, l'attuale \texttt{eigen\_qr} di SLAP non implementa ancora lo shift di Wilkinson.
+\item Più semplice e compatto di Golub-Kahan: la bidiagonalizzazione di Householder + QR implicito richiede molte strutture ausiliarie e gestione delicata del deflating. One-Sided Jacobi richiede circa 150 righe di C89 puro, offre un'accuratezza relativa superiore sui valori singolari piccoli e lavora con pochissima memoria extra.
+\item Ottimizzazione row-major: lavorando internamente sulle trasposte $W^T$ e $V^T$, le colonne della matrice diventano righe contigue nel buffer data, trasformando ogni rotazione di Jacobi in una scansione lineare cache-friendly.
+\end{itemize}
+
+
+\subsubsection{Passaggi teorici}
+
+\paragraph{Definizione (Thin SVD)}
+Data una matrice rettangolare qualsiasi $A \in \mathbb{R}^{m \times n}$ e posto $k = \min(m, n)$, esistono due matrici a colonne ortonormali $U \in \mathbb{R}^{m \times k}$ ($U^T U = I_k$) e $V \in \mathbb{R}^{n \times k}$ ($V^T V = I_k$), e una matrice diagonale $\Sigma = \operatorname{diag}(\sigma_0, \sigma_1, \dots, \sigma_{k-1})$ con $\sigma_0 \ge \sigma_1 \ge \dots \ge \sigma_{k-1} \ge 0$, tali che:$$A = U \Sigma V^T$$2. 
+
+\paragraph{Algoritmo One-Sided Jacobi (Hestenes)}
+Supponiamo inizialmente $m \ge n$ (quindi $k = n$). L'idea è applicare da destra una sequenza di rotazioni piane di Jacobi $V = J_1 J_2 \cdots J_N$ alla matrice $W^{(0)} = A$ finché le colonne di $W = A V$ non diventano mutuamente ortogonali.
+Consideriamo due colonne $w_p$ e $w_q$ ($p < q$) e i rispettivi prodotti scalari:$$\alpha = w_p^T w_p, \qquad \beta = w_q^T w_q, \qquad \gamma = w_p^T w_q$$Se $\vert{}\gamma\vert{} \le \varepsilon \sqrt{\alpha \beta}$, le due colonne sono già ortogonali. Altrimenti applichiamo una rotazione di angolo $\theta$ con $c = \cos\theta$ e $s = \sin\theta$:$$\begin{pmatrix} w'_p & w'_q \end{pmatrix} = \begin{pmatrix} w_p & w_q \end{pmatrix} \begin{pmatrix} c & s \\ -s & c \end{pmatrix} \implies \begin{cases} w'_p = c\,w_p - s\,w_q \\ w'_q = s\,w_p + c\,w_q \end{cases}$$Imponendo $(w'_p)^T w'_q = 0$ si ottiene $c s (\alpha - \beta) + (c^2 - s^2)\gamma = 0$. Dividendo per $c^2 \gamma$ e ponendo $t = \tan\theta$ e $\zeta = \frac{\beta - \alpha}{2\gamma}$, si ricava l'equazione di secondo grado $t^2 + 2\zeta t - 1 = 0$, la cui radice di modulo minimo ($\vert{}\theta\vert{} \le \frac{\pi}{4}$) è:$$t = \frac{\operatorname{sign}(\zeta)}{\vert{}\zeta\vert{} + \sqrt{1 + \zeta^2}}, \qquad c = \frac{1}{\sqrt{1 + t^2}}, \qquad s = c \cdot t$$La stessa rotazione viene accumulata sulle colonne $v_p, v_q$ della matrice $V$ (inizializzata a $I_n$). A convergenza, per ogni colonna $j$:$$\sigma_j = \Vert{}w_j\Vert{}_2, \qquad u_j = \frac{w_j}{\sigma_j} \quad (\text{per } \sigma_j > 0)$$Infine si ordinano i valori singolari in senso decrescente permutando di conseguenza le colonne di $U$ e $V$. Se $\sigma_j = 0$, $u_j$ viene completato tramite ortogonalizzazione di Gram-Schmidt rispetto alle colonne già calcolate, preservando $U^T U = I_k$ anche per matrici singolari.
+
+\paragraph{Caso $m < n$}
+Se $A$ ha più colonne che righe ($m < n$), si applica l'algoritmo alla trasposta $A^T \in \mathbb{R}^{n \times m}$ ottenendo $A^T = \tilde{U} \Sigma \tilde{V}^T$. Trasponendo entrambi i membri:$$A = \tilde{V} \Sigma \tilde{U}^T$$È quindi sufficiente scambiare i ruoli dei fattori ponendo $U = \tilde{V}$ ($m \times m$) e $V = \tilde{U}$ ($n \times m$).
+
+\paragraph{Pseudoinversa di Moore-Penrose e Minimi Quadrati}
+Nota la SVD, la pseudoinversa $A^+ \in \mathbb{R}^{n \times m}$ è immediata:$$A^+ = V \Sigma^+ U^T, \qquad \text{con } (\Sigma^+)_{i,i} = \begin{cases} 1/\sigma_i & \text{se } \sigma_i > \text{tol} \\ 0 & \text{altrimenti} \end{cases}$$La soluzione a norma minima del problema ai minimi quadrati $\min_x \Vert{}A x - b\Vert{}_2$ (valida anche per sistemi sovradeterminati, sottodeterminati o singolari) si calcola in $O(mn)$ come:$$x = A^+ b = V \Sigma^+ (U^T b)$$
+
+
+
+
 \subsection{Spectral decomposition}
 
 \subsection{Schur decomposition}

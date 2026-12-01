@@ -21,6 +21,7 @@
 #include "solvers/QR.h" // QR decomposition
 #include "solvers/Cholesky.h" // Cholesky decomposition
 #include "solvers/conjgrad.h" // conjugate gradient
+#include "solvers/SVD.h" // Singular Value Decomposition
 
 // OPERATIONS:
 #include "fun/FUN.h" // additional functions (det, inv, etc.)
