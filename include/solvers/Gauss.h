@@ -1,5 +1,6 @@
 /*
 	Gauss Elimination
+	Gaussian and Gauss-Jordan elimination (ANSI C89)
 */
 #ifndef SLAP_GAUSS
 #define SLAP_GAUSS
@@ -117,6 +118,87 @@ mat *mat_GaussJordan(const mat *m)
 }
 
 
+
+// ----------------------------------------------------------------------------------------
+
+mat *mat_ref(const mat *m)
+{
+	// eliminazione di Gauss -> Row Echelon Form
+	mat *res;
+	unsigned int lead_row, col, r, c, pivot_row;
+	TYPE max_val, val, factor;
+	
+	res = mat_copy(m);
+	if(!res) return NULL;
+	
+	lead_row = 0;
+	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
+		/* Partial pivoting */
+		pivot_row = lead_row;
+		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
+		for(r=lead_row+1; r<res->n_rows; r++){
+			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS (non ritorna TYPE?)
+			if(val > max_val){ max_val = val; pivot_row = r; } // prende il pivot nella riga in cui c'e' il valore massimo
+		}
+        if(max_val < SLAP_MIN_COEF) continue; // praticamente una riga nulla
+		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
+        /* Eliminate entries below pivot */
+		for(r=lead_row+1; r<res->n_rows; r++){
+			factor = res->data[r * res->n_cols + col] / res->data[lead_row * res->n_cols + col];
+			res->data[r * res->n_cols + col] = (TYPE)0.0;
+			for(c=col+1; c<res->n_cols; c++){
+				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
+			}
+		}
+		lead_row++;
+	}
+	
+	SLAP_SET_ERR(SLAP_OK);
+	return res;
+}
+
+mat *mat_rref(const mat *m)
+{
+	// vero Gauss-Jordan -> Reduced Row Echelon Form, 
+	// con pivot normalizzati a 1 e zeri sia sopra che sotto
+	// A CHE SERVE? dovrebbe tornare sempre una matrice identita'...
+	mat *res;
+	unsigned int lead_row, col, r, c, pivot_row;
+	TYPE max_val, val, pivot_val, factor;
+	
+	res = mat_copy(m);
+	if(!res) return NULL;
+	
+	lead_row = 0;
+	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
+		pivot_row = lead_row;
+		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
+		for(r=lead_row+1; r<res->n_rows; r++){
+			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS
+			if(val > max_val){ max_val = val; pivot_row = r; }
+		}
+		if(max_val < SLAP_MIN_COEF) continue;
+		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
+        /* Normalize pivot row */
+		pivot_val = res->data[lead_row * res->n_cols + col];
+		res->data[lead_row * res->n_cols + col] = (TYPE)1.0;
+		for(c=col+1; c<res->n_cols; c++) res->data[lead_row * res->n_cols + c] /= pivot_val;
+        /* Eliminate entries both above and below pivot */
+		for(r=0; r<res->n_rows; r++){
+			if(r == lead_row) continue;
+			factor = res->data[r * res->n_cols + col];
+			if(fabs(factor) < SLAP_ALMOST_ZERO) continue; // ATTENZIONE A FABS
+			res->data[r * res->n_cols + col] = (TYPE)0.0;
+			for(c=col+1; c<res->n_cols; c++){
+				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
+			}
+		}
+		lead_row++;
+	}
+	
+	SLAP_SET_ERR(SLAP_OK);
+	return res;
+}
 
 
 
