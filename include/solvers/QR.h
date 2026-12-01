@@ -1,5 +1,5 @@
 /*
-	QR decomposition
+	QR decomposition via Modified Gram-Schmidt
 */
 #ifndef SLAP_QR
 #define SLAP_QR
@@ -68,71 +68,74 @@ void mat_qr_free(mat_qr *qr)
 
 mat_qr* mat_qr_solve(const mat *m) 
 {
+	mat_qr *qr;
 	unsigned int i, j, k;
 	unsigned int rows;
 	unsigned int cols;
-	mat_qr *qr;
-	mat *Q, *R;
+	TYPE norm_sq, norm, dot_product;
 	
-	if (!m || m->n_cols == 0 || m->n_rows == 0) return NULL;// Controlli di sicurezza di base
-	qr = mat_qr_new();
-	Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verrà modificata "in-place"
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if(m->n_cols == 0 || m->n_rows == 0) return NULL; // Controlli di sicurezza di base ????
+	if(m->n_rows < m->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 	
+	rows = m->n_rows;
+	cols = m->n_cols;
+	
+	qr = (mat_qr *)malloc(sizeof(mat_qr));
+	if(!qr){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+	
+	qr->Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verrà modificata "in-place"
 	// R è una matrice triangolare superiore.
 	// Nota: idealmente R per una decomposizione "thin" è di dimensioni (n_cols x n_cols).
 	// Mantengo le dimensioni originali per non rompere il resto del tuo codice.
-	R = mat_new(m->n_rows, m->n_cols);
+	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
+	if(!qr->Q || !qr->R){ mat_qr_free(qr); return NULL; }
 	
-	rows = Q->n_rows;
-	cols = Q->n_cols;
-
 	// Modified Gram-Schmidt (MGS) Algorithm
+	// (in-place on Q, zero inner allocations)
 	/* Il passaggio dalla versione Gram-Schmidt Classica (CGS) alla Gram-Schmidt Modificata (MGS)
 	consiste in una sottile differenza matematica . Nel metodo Classico, calcoli tutte le proiezioni
 	rispetto ai vettori originali. Nel metodo Modificato, aggiorni i vettori in place mano a mano che
 	trovi le basi ortogonali, riducendo immensamente l'errore di arrotondamento (cancellazione numerica). */
-	for(k=0; k<cols; k++) {
-		
+	for(k=0; k<cols; k++){
 		// 1. Calcolo della norma L2 della colonna k-esima di Q
-		TYPE norm_sq = 0.0;
+		norm_sq = (TYPE)0.0;
 		for(i=0; i<rows; i++) {
-			TYPE val = Q->data[i*cols+k];
-			norm_sq += val * val;
+			TYPE v = qr->Q->data[i*cols+k];
+			norm_sq += v * v;
 		}
-		TYPE l2norm = sqrt(norm_sq);
-		R->data[k*R->n_cols+k] = l2norm; // R_{k,k} = ||q_k||
+		norm = sqrt(norm_sq); // ATTENZIONE: sqrt non ritorna TYPE
 
 		// Prevenzione della divisione per zero in caso di matrici singolari/dipendenti
-		if(l2norm < SLAP_ALMOST_ZERO) {
+		if(norm < SLAP_MIN_COEF){
+			mat_qr_free(qr);
+			SLAP_SET_ERR(SLAP_ERR_SINGULAR);
+			return NULL;
+		}
+		
+		qr->R->data[k*cols+k] = norm; // R_{k,k} = ||q_k||
+		if(norm < SLAP_ALMOST_ZERO){
 			// Se la colonna è un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
-			l2norm = 1.0; 
+			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
 		}else{
 			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
-			for(i=0; i<rows; i++) {
-				Q->data[i*cols+k] /= l2norm;
-			}
+			for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm;
 		}
 
 		// 3. Ortogonalizzazione di tutte le colonne successive j contro la colonna ortogonale k
-		for(j=k+1; j<cols; j++) {
-			TYPE dot_product = 0.0;
+		for(j=k+1; j<cols; j++){
+			dot_product = (TYPE)0.0;
 			
 			// Prodotto scalare: R_{k,j} = q_k^T * v_j
-			for(i=0; i<rows; i++) {
-				dot_product += Q->data[i*cols+k] * Q->data[i*cols+j];
-			}
-			R->data[k*R->n_cols+j] = dot_product;
+			for(i=0; i<rows; i++) dot_product += qr->Q->data[i*cols+k] * qr->Q->data[i*cols+j];
+			qr->R->data[k*cols+j] = dot_product;
 
 			// Sottrazione della proiezione: v_j = v_j - R_{k,j} * q_k
-			for(i=0; i<rows; i++) {
-				Q->data[i*cols+j] -= dot_product * Q->data[i*cols+k];
-			}
+			for(i=0; i<rows; i++) qr->Q->data[i*cols+j] -= dot_product * qr->Q->data[i*cols+k];
 		}
 	}
-
-	qr->Q = Q;
-	qr->R = R;
 	
+	SLAP_SET_ERR(SLAP_OK);
 	return qr;
 }
 /*
@@ -141,6 +144,48 @@ mat_qr* mat_qr_solve(const mat *m)
 - Stabilità (MGS): Noterai che l'indice j parte da k + 1 (guarda avanti) e modifichiamo direttamente Q per sottrarre le componenti. Questo è l'algoritmo Modified Gram-Schmidt, che preserva l'ortogonalità della matrice $Q$ molto meglio rispetto alla versione in cui k va da 0 a j.
 - Gestione dello zero: Ho aggiunto un controllo if (l2norm < SLAP_MIN_COEF). Senza questo, se calcoli il QR di una matrice non a rango massimo (con vettori linearmente dipendenti), divideresti per zero ottenendo NaN in tutta la matrice.
 */
+
+
+mat *mat_solve_qr(const mat_qr *qr, const mat *b)
+{
+	mat *x;
+	TYPE *qtb;
+	unsigned int rows, cols, i, j;
+	TYPE sum;
+	
+	if(!qr || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	
+	rows = qr->Q->n_rows;
+	cols = qr->Q->n_cols;
+	if(b->n_rows != rows || b->n_cols != 1){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+	
+	x = mat_new(cols, 1);
+	qtb = (TYPE *)malloc(cols * sizeof(TYPE));
+	if(!x || !qtb){
+		mat_free(x);
+		free(qtb);
+		SLAP_SET_ERR(SLAP_ERR_MEM);
+		return NULL;
+	}
+	
+	/* Compute Q^T * b directly without transposing Q */
+	for(j=0; j<cols; j++){
+		sum = (TYPE)0.0;
+		for(i=0; i<rows; i++) sum += qr->Q->data[i * cols + j] * b->data[i];
+		qtb[j] = sum;
+	}
+	
+	/* Backward substitution: R * x = Q^T * b */
+	for(i=cols; i-->0; ){
+		sum = qtb[i];
+		for(j=i+1; j<cols; j++) sum -= qr->R->data[i * cols + j] * x->data[j];
+		x->data[i] = sum / qr->R->data[i * cols + i];
+	}
+	
+	free(qtb);
+	SLAP_SET_ERR(SLAP_OK);
+	return x;
+}
 
 
 
