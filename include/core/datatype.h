@@ -121,7 +121,7 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...)
 	Se l'utente scrive mat_init_DOS(2, 2, 1, 2, 3, 4), gli interi vengono 
 	messi sullo stack come int (2 byte in DOS!), ma va_arg(valist, TYPE) 
 	legge double (8 byte) o long double (10 byte), corrompendo la lettura. 
-	In C89 l'alternativa davvero sicura e portabile è passare un array statico 
+	In C89 l'alternativa davvero sicura e portabile e' passare un array statico 
 	locale (static TYPE d[] = {1, 2, 3, 4}; mat_init(2, 2, d);), che funziona 
 	identico su Turbo C, MSVC e GCC.*/
 	va_list valist;

@@ -19,6 +19,7 @@
 // DECOMPOSITIONS:
 #include "solvers/LUp.h" // LU(P) factorialization with partial pivoting
 #include "solvers/QR.h" // QR decomposition
+#include "solvers/Cholesky.h" // Cholesky decomposition
 #include "solvers/conjgrad.h" // conjugate gradient
 
 // OPERATIONS:

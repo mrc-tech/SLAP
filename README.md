@@ -150,7 +150,7 @@ void main()
 		- [ ] Householder method <!-- numericamente superiore a MGS (Gram-Schmidt modificato) -->
 		- [ ] Gibs rotations? Rotazioni di Givens? <!-- Sono eccellenti per annullare singoli elementi (utili per matrici sparse o a banda), ma per matrici dense piene, Householder richiede meno operazioni matematiche (Flops). -->
 		- [ ] Dimensioni incoerenti di qr->R: mat_qr_solve alloca R come m->n_rows x m->n_cols, ma poi la indicizza ovunque con passo cols `(k * cols + j)`. Su una matrice rettangolare 5 x 3 spreca memoria e rompe mat_mul(qr->Q, qr->R) (che fallisce perché Q è 5 x 3 e R è 5 x 3 invece di 3 x 3). Alloca qr->R = mat_new(cols, cols);
-	- [ ] Cholesky factorization <!-- Assolutamente da aggiungere. Se una matrice è Simmetrica e Definita Positiva (SPD), Cholesky (A=LLT) è grande il doppio più veloce della fattorizzazione LU e usa metà della memoria. Il codice C per Cholesky richiede a malapena 15 righe -->
+	- [x] Cholesky factorization
 	- [ ] Singular Value Decomposition (SVD) <!-- Solitamente si riduce la matrice a forma bidiagonale (con Householder) e poi si applica un algoritmo QR iterativo implicito. Richiede molta memoria allocata per matrici di grosse dimensioni. La PCA invece sarà un gioco da ragazzi una volta che avrai un calcolatore affidabile di autovalori/autovettori o SVD (basta centrare i dati e calcolare la decomposizione). -->
 	- [ ] Principal Component Analysis (PCA)
 	- [ ] ...

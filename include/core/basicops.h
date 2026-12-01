@@ -105,7 +105,7 @@ int mat_transpose_r(mat* m)
 	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return 1;
 	/* !!!!
-	la documentazione nel README dice che non alloca memoria quando in realtà alloca un array temporaneo!
+	la documentazione nel README dice che non alloca memoria quando in realta' alloca un array temporaneo!
 	Ma che prende il posto del m->data, quindi non alloca nuova memoria...
 	*/
 }
@@ -250,7 +250,7 @@ TYPE mat_l2norm(const mat* m)
 	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_SET_ERR(SLAP_ERR_NOT_VECTOR); return (TYPE)-1.0; } // errore: only vectors
 //	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
 	/* accumulando direttamente sum += x[i] * x[i], un vettore con componenti intorno a 1e200 in double 
-	manda sum a INF anche se la norma è finita. Scalando per il massimo elemento assoluto (scale), 
+	manda sum a INF anche se la norma e' finita. Scalando per il massimo elemento assoluto (scale), 
 	norm = scale * sqrt(sum((x[i]/scale)^2)), 
 	il calcolo diventa immune sia a overflow che a underflow. */
 	for(i=0; i<m->n_rows*m->n_cols; i++) if(fabs(m->data[i]) > scale) scale = fabs(m->data[i]); // scale = massimo del valore assoluto

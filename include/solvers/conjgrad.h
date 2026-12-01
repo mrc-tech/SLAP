@@ -11,8 +11,8 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 {
 	/* * Risolve il sistema lineare Ax = b usando il Gradiente Coniugato.
 	 * A deve essere Simmetrica e Definita Positiva.
-	 * x è il vettore "initial guess" (di solito inizializzato a zero) e 
-	 * conterrà il risultato finale.
+	 * x e' il vettore "initial guess" (di solito inizializzato a zero) e 
+	 * conterra' il risultato finale.
 	 */
 	int n = A->n_rows;
 	int i, k, c, r;
@@ -30,7 +30,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 //	mat *Ax = mat_mul(A, x); // x e' zero. Quindi fa O(n^2) moltiplicazioni per zero e un'allocazione superflua
 //	for(i = 0; i < n; i++) {
 //		rv->data[i] = b->data[i] - Ax->data[i];
-//		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 è uguale al residuo r_0
+//		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 e' uguale al residuo r_0
 //	}
 //	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
 	memcpy(rv->data, b->data, n*sizeof(TYPE));
@@ -43,7 +43,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	// CICLO PRINCIPALE
 	for(k=0; k<max_iter; k++){
 		
-		if (sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF) break; // Condizione di uscita: il residuo è abbastanza vicino a zero?
+		if (sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF) break; // Condizione di uscita: il residuo e' abbastanza vicino a zero?
 		// in questo caso SLAP_MIN_COEF e' usata come una tolleranza normalizzata
 		
 		// -----------------------------------------------------------
@@ -60,7 +60,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
 		
 		
-		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break; // Sicurezza per evitare divisioni per zero se la matrice è malcondizionata
+		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break; // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
 		alpha = r_dot_r / p_Ap_dot; // alpha = (r^T * r) / (p^T * A * p)
 		
 		// AGGIORNAMENTO VETTORIALE INLINE
@@ -71,7 +71,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 		}
 		r_dot_r_new = mat_dot(rv, rv); // r_{k+1}^T * r_{k+1}
 		/* conviene spostare il controllo di convergenza subito dopo r_dot_r_new = mat_dot(rv, rv); 
-		per uscire prima di aggiornare beta e p quando il residuo è già sotto soglia.*/
+		per uscire prima di aggiornare beta e p quando il residuo e' gia' sotto soglia.*/
 		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
 		
 		// AGGIORNAMENTO DIREZIONE INLINE

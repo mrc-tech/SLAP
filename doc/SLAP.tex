@@ -947,6 +947,251 @@ Questa formula può essere generalizzata al caso $n\times n$.
 
 \subsection{Cholesky decomposition}
 
+Assolutamente da aggiungere. Se una matrice è Simmetrica e Definita Positiva (SPD), Cholesky (A=LLT) è grande il doppio più veloce della fattorizzazione LU e usa metà della memoria. Il codice C per Cholesky richiede a malapena 15 righe.
+
+SLAP dispone già di mat\_lup\_solve per sistemi quadrati generici, mat\_qr\_solve per sistemi sovradeterminati/minimi quadrati e mat\_conjgrad come risolutore iterativo per matrici simmetriche definite positive (SPD). Cholesky fornisce la controparte diretta ed esatta per matrici SPD (tipiche delle equazioni normali $A^T A x = A^T b$, matrici di covarianza, problemi agli elementi finiti e filtri di Kalman).
+
+Dimezzamento del costo computazionale e assenza di pivoting: rispetto alla decomposizione $LU$ ($\approx \frac{2}{3}n^3$ operazioni), Cholesky richiede circa $\frac{1}{3}n^3$ operazioni in virgola mobile e non necessita di pivoting parziale né di allocare una matrice di permutazione $P$, riducendo l'impronta in memoria (un vantaggio rilevante anche su target con poca RAM come MS-DOS).
+
+Sinergia con il layout row-major di SLAP: implementando la variante Cholesky-Banachiewicz (calcolo per righe), il prodotto scalare interno scorre contiguamente lungo le righe $i$ e $j$ del buffer lineare data, massimizzando la località della cache.
+
+Test naturale di definita positività: se durante la fattorizzazione il radicando diagonale diventa nullo o negativo, l'algoritmo rileva immediatamente che la matrice non è definita positiva, evitando radici di numeri negativi (NaN).
+
+\subsubsection{Teoria}
+
+\paragraph{Teorema di esistenza e unicità}
+
+Sia $A \in \mathbb{R}^{n \times n}$ una matrice simmetrica ($A = A^T$) e definita positiva ($x^T A x > 0$ per ogni vettore $x \in \mathbb{R}^n \setminus \{0\}$). Allora esiste un'unica matrice triangolare inferiore $L \in \mathbb{R}^{n \times n}$ con elementi diagonali strettamente positivi ($L_{i,i} > 0$) tale che:$$A = L L^T$$
+
+\paragraph{Derivazione delle formule (Cholesky-Banachiewicz)}
+
+Scrivendo per componenti il prodotto matriciale $A_{i,j} = (L L^T)_{i,j}$ e ricordando che $L_{r,c} = 0$ per ogni $c > r$ (poiché $L$ è triangolare inferiore):
+$$A_{i,j} = \sum_{k=0}^{n-1} L_{i,k} (L^T)_{k,j} = \sum_{k=0}^{\min(i,j)} L_{i,k} L_{j,k}$$
+Procedendo riga per riga ($i = 0, 1, \dots, n-1$), al passo $i$ tutte le righe precedenti $0, \dots, i-1$ sono già note e si ricavano due casi:
+\begin{itemize}
+\item Elementi strettamente sotto la diagonale ($j < i$):$$A_{i,j} = \sum_{k=0}^{j-1} L_{i,k} L_{j,k} + L_{i,j} L_{j,j} \implies L_{i,j} = \frac{1}{L_{j,j}} \left( A_{i,j} - \sum_{k=0}^{j-1} L_{i,k} L_{j,k} \right)$$
+\item Elemento sulla diagonale principale ($j = i$):$$A_{i,i} = \sum_{k=0}^{i-1} L_{i,k}^2 + L_{i,i}^2 \implies L_{i,i} = \sqrt{ A_{i,i} - \sum_{k=0}^{i-1} L_{i,k}^2 }$$
+\end{itemize}
+Affinché $L_{i,i} \in \mathbb{R}^+$ esista, deve valere $A_{i,i} - \sum_{k=0}^{i-1} L_{i,k}^2 > 0$ ad ogni iterazione. Se tale quantità risulta $\le 0$, la matrice $A$ non è definita positiva.
+
+\paragraph{Risoluzione del sistema lineare $A x = b$}
+
+Nota la fattorizzazione $A = L L^T$, il sistema $L L^T x = b$ si risolve in $O(n^2)$ spezzandolo in due sistemi triangolari:
+\begin{itemize}
+\item Sostituzione in avanti ($L y = b$):
+$$y_i = \frac{1}{L_{i,i}} \left( b_i - \sum_{j=0}^{i-1} L_{i,j} y_j \right), \quad i = 0, 1, \dots, n-1$$
+\item Sostituzione all'indietro ($L^T x = y$):Poiché $(L^T)_{i,j} = L_{j,i}$, si risale dall'ultima riga alla prima senza dover allocare esplicitamente $L^T$:
+$$x_i = \frac{1}{L_{i,i}} \left( y_i - \sum_{j=i+1}^{n-1} L_{j,i} x_j \right), \quad i = n-1, \dots, 0$$
+\end{itemize}
+
+\paragraph{Determinante}
+
+Dalla proprietà di Binet e dal fatto che $\det(L) = \det(L^T) = \prod_{i=0}^{n-1} L_{i,i}$:
+$$\det(A) = \det(L)\det(L^T) = \left( \prod_{i=0}^{n-1} L_{i,i} \right)^2$$
+
+\subsubsection{Implementazione}
+
+Il codice seguente segue le convenzioni di SLAP (\texttt{mat\_chol}, \texttt{mat\_chol\_solve}, \texttt{mat\_solve\_chol}, \texttt{mat\_chol\_free}), rispetta lo standard ANSI C89 (dichiarazioni in testa ai blocchi, commenti \texttt{/* ... */}), evita allocazioni dinamiche nei cicli interni e usa le macro \texttt{TYPE}, \texttt{SLAP\_SQRT}, \texttt{SLAP\_FABS}, \texttt{SLAP\_MIN\_COEF} e \texttt{SLAP\_SET\_ERR} definite in \texttt{defs.h}.
+Per distinguere chiaramente le matrici non simmetriche o non definite positive dalle matrici singolari generiche, conviene aggiungere un codice dedicato all'enum \texttt{slap\_error\_t} in \texttt{defs.h}:
+
+\begin{lstlisting}
+typedef enum {
+	SLAP_OK = 0,
+	SLAP_ERR_NULL,
+	SLAP_ERR_MEM,
+	SLAP_ERR_DIM,
+	SLAP_ERR_INDEX,
+	SLAP_ERR_OVERFLOW,
+	SLAP_ERR_SINGULAR,
+	SLAP_ERR_NOT_VECTOR,
+	SLAP_ERR_NOT_SPD /* Matrice non simmetrica o non definita positiva */
+} slap_error_t;
+\end{lstlisting}
+
+\begin{lstlisting}
+/*
+ * Calcola la fattorizzazione di Cholesky A = L * L^T
+ * utilizzando l'algoritmo di Cholesky-Banachiewicz (per righe).
+ * Restituisce NULL e imposta slap_errno se A non e' quadrata,
+ * non e' simmetrica oppure non e' definita positiva.
+ */
+mat* mat_chol_solve(const mat *A)
+{
+	mat *L; // matrice triangolare inferiore (output)
+	unsigned int n, i, j, k;
+	TYPE sum, diag_val, aij, aji, tol;
+
+	if(!A){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if(A->n_rows != A->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+
+	n = A->n_rows;
+
+	/* 1. Verifica preliminare di simmetria: A_{i,j} == A_{j,i}
+	 * Tolleranza scalata sulla grandezza degli elementi per gestire
+	 * matrici con ordini di grandezza elevati (es. A = B^T * B). */
+	for(i=0; i<n; i++) {
+		for(j=i+1; j<n; j++) {
+			aij = A->data[i * n + j];
+			aji = A->data[j * n + i];
+			tol = SLAP_MIN_COEF * ((TYPE)1.0 + SLAP_FABS(aij) + SLAP_FABS(aji));
+			if(SLAP_FABS(aij - aji) > tol){ SLAP_SET_ERR(SLAP_ERR_NOT_SPD); return NULL; }
+		}
+	}
+	
+	/* mat_new usa calloc: la parte triangolare superiore e' gia' a 0.0 */
+	L = mat_new(n, n);
+	if(!L){ return NULL; }
+	
+	/* 2. Ciclo principale per righe (cache-friendly in row-major) */
+	for(i=0; i<n; i++){
+		/* 2a. Calcolo degli elementi sottodiagonali L_{i,j} con j < i */
+		for(j=0; j<i; j++){
+			sum = (TYPE)0.0;
+			/* Entrambi gli accessi scorrono contiguamente sulle righe i e j */
+			for(k=0; k<j; k++) sum += L->data[i * n + k] * L->data[j * n + k];
+			L->data[i * n + j] = (A->data[i * n + j] - sum) / L->data[j * n + j];
+		}
+		/* 2b. Calcolo dell'elemento diagonale L_{i,i} */
+		sum = (TYPE)0.0;
+		for (k = 0; k < i; k++) {
+			TYPE lik = L->data[i * n + k];
+			sum += lik * lik;
+		}
+		diag_val = A->data[i * n + i] - sum;
+		/* Se diag_val <= 0, la matrice non e' definita positiva */
+		if (diag_val <= SLAP_MIN_COEF) {
+			mat_free(L);
+			SLAP_SET_ERR(SLAP_ERR_NOT_SPD);
+			return NULL;
+		}
+		L->data[i * n + i] = SLAP_SQRT(diag_val);
+	}
+	
+	SLAP_SET_ERR(SLAP_OK);
+	return L;
+}
+
+
+/*
+ * Risolve il sistema lineare A * x = b sfruttando A = L * L^T.
+ */
+mat* mat_solve_chol(const mat *L, const mat *b)
+{
+	mat *x;
+	TYPE *y;
+	unsigned int n, i, j;
+	TYPE sum;
+
+	if(!L || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+
+	n = L->n_rows;
+	if (L->n_cols != n || b->n_rows != n || b->n_cols != 1) {
+		SLAP_SET_ERR(SLAP_ERR_DIM);
+		return NULL;
+	}
+
+	x = mat_new(n, 1);
+	y = (TYPE *)malloc(n * sizeof(TYPE));
+	if (!x || !y) {
+		mat_free(x);
+		free(y);
+		SLAP_SET_ERR(SLAP_ERR_MEM);
+		return NULL;
+	}
+
+	/* 1. Sostituzione in avanti: L * y = b */
+	for (i = 0; i < n; i++) {
+		sum = b->data[i];
+		for (j=0; j<i; j++) sum -= L->data[i * n + j] * y[j];
+		y[i] = sum / L->data[i * n + i];
+	}
+
+	/* 2. Sostituzione all'indietro: L^T * x = y
+	 * Si accede a (L^T)_{i,j} = L_{j,i} senza allocare la trasposta */
+	for (i = n; i-- > 0; ) {
+		sum = y[i];
+		for (j = i + 1; j < n; j++) sum -= L->data[j * n + i] * x->data[j];
+		x->data[i] = sum / L->data[i * n + i];
+	}
+
+	free(y);
+	SLAP_SET_ERR(SLAP_OK);
+	return x;
+}
+\end{lstlisting}
+
+Calcolo del determinante (prodotto dei termini sulla diagonale, ovviamente):
+
+\begin{lstlisting}
+/*
+ * Calcola det(A) = (prod_i L_{i,i})^2 in tempo O(n) a partire dalla decomposizione di Cholesky
+ */
+TYPE mat_det_Chol(const mat *m)
+{
+	unsigned int n, i;
+	TYPE prod = (TYPE)1.0;
+	mat *L;
+
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; }
+	L = mat_chol_solve(m);
+	if(!L){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; }
+
+	n = L->n_rows;
+	for(i=0; i<n; i++) prod *= L->data[i * n + i];
+
+	SLAP_SET_ERR(SLAP_OK);
+	return prod * prod;
+}
+\end{lstlisting}
+
+
+Esempio d'uso coerente con l'API di SLAP
+
+\begin{lstlisting}
+static TYPE a_data[] = {
+	 4.0,  12.0, -16.0,
+	12.0,  37.0, -43.0,
+	-16.0, -43.0,  98.0
+};
+static TYPE b_data[] = { 1.0, 2.0, 3.0 };
+
+mat *A = mat_init(3, 3, a_data);
+mat *b = mat_init(3, 1, b_data);
+mat *L = mat_chol_solve(A);
+
+if (L != NULL) {
+	mat *x = mat_solve_chol(L, b);
+	TYPE detA = mat_det_Chol(A);
+
+	mat_print(L);
+	mat_print(x);
+	printf("det(A) = " SLAP_FORMAT "\n", detA);
+
+	mat_free(x);
+	mat_free(L);
+} else if (slap_errno == SLAP_ERR_NOT_SPD) {
+	fprintf(stderr, "La matrice non e' simmetrica definita positiva.\n");
+}
+
+mat_free(A);
+mat_free(b);
+\end{lstlisting}
+
+Nota pratica per la manutenzione della libreria: nei file \texttt{basicops.h}, \texttt{QR.h} e \texttt{Gauss.h} hai lasciato dei commenti promemoria sull'uso diretto di \texttt{fabs()} e \texttt{sqrt()} al posto di \texttt{SLAP\_FABS()} e \texttt{SLAP\_SQRT()}. Qui abbiamo usato direttamente le macro \texttt{SLAP\_FABS} e \texttt{SLAP\_SQRT} già definite in \texttt{defs.h}, mantenendo la compatibilità anche quando \texttt{TYPE} viene ridefinito come \texttt{float} o \texttt{long double}.
+
+
+
+\subsubsection{Controlli}
+
+1. Test principale $3 \times 3$ (valori interi esatti)Matrice di input $A$:$$A = \begin{pmatrix} 4 & 12 & -16 \\ 12 & 37 & -43 \\ -16 & -43 & 98 \end{pmatrix}$$Risultato atteso $L$ ($A = L L^T$):$$L = \begin{pmatrix} 2 & 0 & 0 \\ 6 & 1 & 0 \\ -8 & 5 & 3 \end{pmatrix}$$Determinante atteso: $\det(A) = 36$Controllo sistema lineare $A x = b$: con $b = \begin{pmatrix} -68 \\ -191 \\ 364 \end{pmatrix}$, la soluzione attesa è $x = \begin{pmatrix} 1 \\ -2 \\ 3 \end{pmatrix}$2. Test esteso $4 \times 4$ (valori interi esatti)Matrice di input $A$:$$A = \begin{pmatrix} 1 & 2 & -1 & 3 \\ 2 & 13 & 4 & 3 \\ -1 & 4 & 9 & 3 \\ 3 & 3 & 3 & 27 \end{pmatrix}$$Risultato atteso $L$ ($A = L L^T$):$$L = \begin{pmatrix} 1 & 0 & 0 & 0 \\ 2 & 3 & 0 & 0 \\ -1 & 2 & 2 & 0 \\ 3 & -1 & 4 & 1 \end{pmatrix}$$Determinante atteso: $\det(A) = 36$Controllo sistema lineare $A x = b$: con $b = \begin{pmatrix} 5 \\ 22 \\ 15 \\ 36 \end{pmatrix}$, la soluzione attesa è $x = \begin{pmatrix} 1 \\ 1 \\ 1 \\ 1 \end{pmatrix}$3. Test tridiagonale $3 \times 3$ (virgola mobile)Matrice di input $A$:$$A = \begin{pmatrix} 2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 2 \end{pmatrix}$$Risultato atteso $L$ (approssimato a 8 decimali):$$L = \begin{pmatrix} 1.41421356 & 0 & 0 \\ -0.70710678 & 1.22474487 & 0 \\ 0 & -0.81649658 & 1.15470054 \end{pmatrix}$$Determinante atteso: $\det(A) = 4$4. Controlli di rifiuto (casi non validi)Per tutte le seguenti matrici il risultato atteso è il fallimento della decomposizione (NULL con errore SLAP\_ERR\_NOT\_SPD):Simmetrica indefinita (autovalori $3$ e $-1$):$$A = \begin{pmatrix} 1 & 2 \\ 2 & 1 \end{pmatrix}$$Simmetrica semidefinita positiva (singolare, rango $1$):$$A = \begin{pmatrix} 1 & 1 \\ 1 & 1 \end{pmatrix}$$Non simmetrica ($A_{0,1} \neq A_{1,0}$):$$A = \begin{pmatrix} 4 & 12 \\ 0 & 37 \end{pmatrix}$$
+
+
+
+
+
+
+
+
 \subsection{Singular value decomposition (SVD)}
 
 \subsection{Spectral decomposition}

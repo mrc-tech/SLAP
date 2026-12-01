@@ -19,8 +19,8 @@
         #define SLAP_DOS
         #define TYPE long double
         #define SLAP_FORMAT "%Lf" // L maiuscola per i long double
-        /*Definire TYPE come long double su DOS è controproducente: senza coprocessore 8087 
-		l'emulazione software è lentissima, occupa 10 byte per elemento (riducendo ancora il 
+        /*Definire TYPE come long double su DOS e' controproducente: senza coprocessore 8087 
+		l'emulazione software e' lentissima, occupa 10 byte per elemento (riducendo ancora il 
 		limite di 64 KB per singola malloc in Real Mode 16-bit) e tutte le chiamate a fabs() 
 		e sqrt() nel codice convertono silenziosamente a double, annullando il vantaggio di 
 		precisione. Molto meglio default su double (con #ifndef SLAP_TYPE per permettere 
@@ -110,7 +110,8 @@ typedef enum {
 	SLAP_ERR_INDEX,
 	SLAP_ERR_OVERFLOW,
 	SLAP_ERR_SINGULAR,
-	SLAP_ERR_NOT_VECTOR
+	SLAP_ERR_NOT_VECTOR,
+	SLAP_ERR_NOT_SPD  // Matrice non simmetrica o non definita positiva (Cholesky)
 } slap_error_t;
 
 extern int slap_errno;

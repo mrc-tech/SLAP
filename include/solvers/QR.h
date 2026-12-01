@@ -84,9 +84,9 @@ mat_qr* mat_qr_solve(const mat *m)
 	qr = (mat_qr *)malloc(sizeof(mat_qr));
 	if(!qr){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
 	
-	qr->Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verrà modificata "in-place"
-	// R è una matrice triangolare superiore.
-	// Nota: idealmente R per una decomposizione "thin" è di dimensioni (n_cols x n_cols).
+	qr->Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verra' modificata "in-place"
+	// R e' una matrice triangolare superiore.
+	// Nota: idealmente R per una decomposizione "thin" e' di dimensioni (n_cols x n_cols).
 	// Mantengo le dimensioni originali per non rompere il resto del tuo codice.
 	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
 	if(!qr->Q || !qr->R){ mat_qr_free(qr); return NULL; }
@@ -115,7 +115,7 @@ mat_qr* mat_qr_solve(const mat *m)
 		
 		qr->R->data[k*cols+k] = norm; // R_{k,k} = ||q_k||
 		if(norm < SLAP_ALMOST_ZERO){
-			// Se la colonna è un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
+			// Se la colonna e' un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
 			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
 		}else{
 			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
@@ -141,7 +141,7 @@ mat_qr* mat_qr_solve(const mat *m)
 /*
 - Zero Allocazioni all'interno del ciclo: La tua versione originale chiamava mat_getcol, mat_transpose, e mat_mul decine o centinaia di volte. Sotto al cofano, il C invocava malloc e free a ripetizione, operazione lentissima e prona alla frammentazione della memoria. Qui allochiamo solo Q e R in partenza: zero malloc nascoste nel core loop.
 - Accesso diretto in Memoria (Pointer Math): Accedendo ai valori con Q->data[i * cols + j], facciamo calcoli scalari purissimi. Il compilatore (anche quelli vecchi per MS-DOS) riesce a ottimizzare o vettorizzare questi cicli nativamente (se compili con -O2 o -O3 in GCC).
-- Stabilità (MGS): Noterai che l'indice j parte da k + 1 (guarda avanti) e modifichiamo direttamente Q per sottrarre le componenti. Questo è l'algoritmo Modified Gram-Schmidt, che preserva l'ortogonalità della matrice $Q$ molto meglio rispetto alla versione in cui k va da 0 a j.
+- Stabilita' (MGS): Noterai che l'indice j parte da k + 1 (guarda avanti) e modifichiamo direttamente Q per sottrarre le componenti. Questo e' l'algoritmo Modified Gram-Schmidt, che preserva l'ortogonalita' della matrice $Q$ molto meglio rispetto alla versione in cui k va da 0 a j.
 - Gestione dello zero: Ho aggiunto un controllo if (l2norm < SLAP_MIN_COEF). Senza questo, se calcoli il QR di una matrice non a rango massimo (con vettori linearmente dipendenti), divideresti per zero ottenendo NaN in tutta la matrice.
 */
 

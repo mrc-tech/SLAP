@@ -3,7 +3,7 @@
 
 int main()
 {
-	mat *A, *x, *b;
+	mat *A, *x, *b ,*L;
 	mat_lup *lu;
 	mat *tmp;
 	
@@ -38,10 +38,27 @@ int main()
 	tmp = mat_init(3, 1, (TYPE[]){1,1,1}); // Soluzione esatta di questo sistema
 	if(mat_equal(x,tmp,1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
+	printf("TEST 5 :  Cholesky : ");
+	A = mat_init(3, 3, (TYPE[]){4,12,-16,12,37,-43,-16,-43,98});
+    L = mat_init(3, 3, (TYPE[]){2,0,0,6,1,0,-8,5,3}); // matrice Lower triangular
+	if(mat_equal(mat_chol_solve(A),L,1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
+	printf("TEST 6 :           : ");
+	if(mat_equal(A,mat_mul(L,mat_transpose(L)),1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
+	printf("TEST 7 :           : ");
+	if(fabs(mat_det_Chol(A)-36)<1e-30) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
+	printf("TEST 8 :           : ");
+	b = mat_init(3, 1, (TYPE[]){-68,-191,364});
+	x = mat_init(3, 1, (TYPE[]){1,-2,3});
+	if(mat_equal(mat_solve_chol(L,b),x,1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
 	
 	mat_free(A); mat_free(x); mat_free(b); mat_lup_free(lu);
-	printf("\npress a key to exit...");
-	getch();
+	mat_free(L);
+//	printf("\npress a key to exit...");
+//	getch();
 	
 	return 0;
 }

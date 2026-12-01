@@ -19,3 +19,25 @@ TYPE mat_det(const mat *m)
 }
 
 
+
+/*
+ * Calcola det(A) = (prod_i L_{i,i})^2 in tempo O(n) a partire dalla decomposizione di Cholesky
+ */
+TYPE mat_det_Chol(const mat *m)
+{
+	unsigned int n, i;
+	TYPE prod = (TYPE)1.0;
+	mat *L;
+
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; }
+	L = mat_chol_solve(m);
+	if(!L){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // forse ridondante come controllo...
+
+	n = L->n_rows;
+	for(i=0; i<n; i++) prod *= L->data[i * n + i]; // prodotto degli elementi della diagonale
+
+	SLAP_SET_ERR(SLAP_OK);
+	return prod * prod;
+}
+
+
