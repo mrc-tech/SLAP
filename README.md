@@ -2,6 +2,8 @@
 Simple Linear Algebra Package (SLAP) -->
 ![cover](doc/cover.png)
 
+Simple library for computational linear algebra.
+
 ## Features
 - Written in `C` for maximum compatibility among various systems (C89)
 - No external libraries (all-in-one header file)
