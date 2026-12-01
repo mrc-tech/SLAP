@@ -14,7 +14,7 @@
 typedef struct _mat{
 	unsigned int n_rows;
 	unsigned int n_cols;
-	TYPE *data; // row-major matrix data array
+	TYPE *data; // matrix data array (row-major contiguous buffer)
 } mat;
 
 
@@ -29,19 +29,39 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 {
 	// create a new double matrix
 	mat * m; // return matrix
-	unsigned int i;
+	unsigned int count;
 	
-	if(num_rows == 0) { /*SLAP_ERROR(INVALID_ROWS);*/ return NULL; }
-	if(num_cols == 0) { /*SLAP_ERROR(INVALID_COLS);*/ return NULL; }
+	if(num_rows == 0 || num_cols == 0) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; } // errore: dimensioni errate
 	
-	m = calloc(1, sizeof(*m)); // allocate space for the struct
-	MEM_CHECK(m);
+	/* Prevent size_t multiplication overflow (critical on 16-bit DOS) */
+	if(num_rows > ((unsigned int)-1) / num_cols){
+		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
+		/* Forse, invece di questi messaggi di errore generici, voglio mettere dei messaggi
+		piu' specifici: come ad esempio "mat_new: multiplcation overflow".
+		In questo modo capisco esattamente dove nel codice ha fallito.
+		Forse potrei fare ENTRAMBI: codice enum e stringa unica */
+		return NULL;
+	}
+	count = num_rows * num_cols;
+	
+	m = (mat*)malloc(sizeof(mat));
+//	MEM_CHECK(m);
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione (INVECE DI MEM_CHECK?)
+	
+//	m->data = calloc(num_rows*num_cols, sizeof(*m->data));
+//	MEM_CHECK(m->data);
+	m->data = (TYPE*)calloc(count, sizeof(TYPE)); // allocate space for the data
+	if(!m->data) { free(m); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione
+	
 	m->n_rows = num_rows;
 	m->n_cols = num_cols;
-	m->data = calloc(num_rows*num_cols, sizeof(*m->data));
-	MEM_CHECK(m->data);
-	for(i=0; i<num_rows*num_cols; i++) m->data[i] = 0; // set to zero
-	if(SLAP_DEBUG) printf("mat_new\n"); // for memory allocation check
+	SLAP_SET_ERR(SLAP_OK); // andato a buon fine
+	
+//	for(i=0; i<num_rows*num_cols; i++) m->data[i] = 0; // set to zero --- GIA' FATTO DA calloc ---
+//	if(SLAP_DEBUG) printf("mat_new\n"); // for memory allocation check
+#if SLAP_DEBUG
+	printf("mat_new (%lu x %lu)\n", (unsigned long)num_rows, (unsigned long)num_cols);
+#endif
 	
 	return m;
 }
@@ -55,18 +75,37 @@ void mat_free(mat* matrix)
 	}
 }
 
+SLAP_INLINE unsigned int mat_size(const mat* M)
+{
+	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
+	return M->n_rows * M->n_cols;
+}
 
-SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col) { return M->data[row*M->n_cols + col]; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
-SLAP_INLINE void mat_set(const mat* M, unsigned int row, unsigned int col, TYPE val) { M->data[row*M->n_cols + col] = val; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
+SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col)
+{
+	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // errore: matrice non inizializzata
+	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return (TYPE)0.0; } // errore: indici sbagliati
+	return M->data[row*M->n_cols + col];  // row-major
+}
 
-SLAP_INLINE unsigned int mat_size(const mat* M) { return M->n_rows * M->n_cols; }
+SLAP_INLINE int mat_set(const mat* M, unsigned int row, unsigned int col, TYPE val)
+{
+	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
+	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return 0; } // errore: indici sbagliati
+	M->data[row*M->n_cols + col] = val; // row-major
+	return 1; // non ci sono stati errori
+}
+
 
 
 mat* mat_init(unsigned int num_rows, unsigned int num_cols, TYPE data[])
 {
-	unsigned int i;
-	mat *m = mat_new(num_rows,num_cols);
-	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
+	mat *m;
+	if(!data){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // controlla errori nei dati
+	m = mat_new(num_rows, num_cols);
+	if(!m){ return NULL; } // SENZA MESSAGGI DI ERRORE?????
+//	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
+	memcpy(m->data, data, num_rows*num_cols * sizeof(TYPE)); // copia la memoria
 	return m;
 }
 

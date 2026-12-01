@@ -137,6 +137,7 @@ void main()
 	- [ ] `__attribute__((cleanup(mat_free)))` prima della definizione delle matrici che devono auto-eliminarsi? (NON COMPATIBILE CON DOS)
 	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). Mi pare che sia cosi'!
 	- [ ] chiamare, invece di `TYPE`, `REAL`? Sarebbe piu' chiaro
+	- [ ] Mettere, con `SLAP_IMPLEMENTATION` l'implementazione delle funzioni separate dalle dichiarazioni? Non so come mai dovrei fare questa cosa... (vedere quello che mi aveva consigliato Gemini il 01/12/2026)
 - [ ] **BASIC OPERATIONS**
 	- [ ] multiplication
 		- [ ] Strassen

@@ -81,11 +81,11 @@
 	b = _temp;
 
 #define SLAP_SWAP(a, b)         \
-    do {                        \
-        TYPE slap_tmp_ = (a);   \
-        (a) = (b);              \
-        (b) = slap_tmp_;        \
-    } while (0)
+	do {                        \
+		TYPE slap_tmp_ = (a);   \
+		(a) = (b);              \
+		(b) = slap_tmp_;        \
+	} while (0)
 
 
 #define MAX(a,b) (((a) > (b)) ? (a) : (b))
@@ -95,7 +95,28 @@
 #define SLAP_FABS(x) ((SLAP_TYPE)fabs((double)(x)))
 #define SLAP_SQRT(x) ((SLAP_TYPE)sqrt((double)(x)))
 	
+/* Error codes */
+typedef enum {
+	SLAP_OK = 0,
+	SLAP_ERR_NULL, // NULL input
+	SLAP_ERR_MEM,
+	SLAP_ERR_DIM,
+	SLAP_ERR_INDEX,
+	SLAP_ERR_OVERFLOW,
+	SLAP_ERR_SINGULAR,
+	SLAP_ERR_NOT_VECTOR
+} slap_error_t;
+
+extern int slap_errno;
+
+#define SLAP_SET_ERR(code)   \
+	do {                     \
+		slap_errno = (code); \
+	} while (0)
+
+//#ifdef SLAP_IMPLEMENTATION
+int slap_errno = SLAP_OK;
+//#endif
 
 
-
-#endif // SLAP_DEFS
+#endif /* SLAP_DEFS */

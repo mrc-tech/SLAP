@@ -3,8 +3,6 @@
 	basic operations
 	
 	TODO:
-		- sum
-		- multiply
 		- extract row/column
 */
 #ifndef SLAP_BASICOPS
@@ -16,13 +14,14 @@
 void mat_print(const mat* matrix)
 {
 	// FARE IN MODO CHE STAMPA COME UNA TABELLA PREORDINATA DAL NUMERO DELLE CIFRE (tutto compatto)
-	unsigned int r,c;
+	unsigned int r, c;
 	if(matrix == NULL){
 		printf("NULL\n");
 		return;
 	}
 	for(r=0; r<matrix->n_rows; r++){
 		for(c=0; c<matrix->n_cols; c++){
+//			printf(SLAP_FORMAT "\t", matrix->data[r * matrix->n_cols + c]); // LEGGERMENTE PIU'VELOCE???
 			printf(SLAP_FORMAT "\t", mat_get(matrix, r,c));
 		}
 		printf("\n");
@@ -37,7 +36,7 @@ short mat_equal(const mat* m1, const mat* m2, TYPE tolerance)
 	if(m1==NULL || m2==NULL) return 0; // basta che uno e' nullo per dire che sono diversi
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)) return 0; // check dimensions
 	for(i=0; i<m1->n_rows*m1->n_cols; i++){
-		if(fabs(m1->data[i] - m2->data[i]) > tolerance) return 0;
+		if(fabs(m1->data[i] - m2->data[i]) > tolerance) return 0; // ATTENZIONE!!! fabs mi sa che ritorna sempre double. per i long forse c'e' fabl (come fabf per float?)
 	}
 	return 1;
 }
@@ -47,9 +46,14 @@ mat* mat_copy(const mat *m)
 {
 	// Dynamically allocates a new Matrix
 	// Initialise the matrix by copying another one
-	mat *res = mat_new(m->n_rows, m->n_cols);
-	unsigned int i;
-	for(i=0; i<res->n_rows*res->n_cols; i++) res->data[i] = m->data[i];
+	mat *res;
+	
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // errore: dati di ingresso non validi
+	res = mat_new(m->n_rows, m->n_cols); // se la matrice m e' corretta allora alloca res
+	if(!res){ return NULL; } // SENZA CODICE DI ERRORE???
+	
+//	for(i=0; i<res->n_rows*res->n_cols; i++) res->data[i] = m->data[i];
+	memcpy(res->data, m->data, m->n_rows*m->n_cols * sizeof(TYPE)); // forse piu' veloce del for
 	return res;
 }
 
@@ -57,8 +61,13 @@ mat* mat_copy(const mat *m)
 mat* mat_transpose(const mat* matrix)
 {
 	// QUALCOSA NON MI CONVINCE CON LA GESTIONE DELLA MEMORIA!!!!
-	mat *m = mat_new(matrix->n_cols, matrix->n_rows); // return matrix
+	mat *m; // return matrix
 	unsigned int r, c;
+	
+	if(!matrix){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // errore: matrice di input non valida
+	m = mat_new(matrix->n_cols, matrix->n_rows);
+	if(!m){ return NULL; } // SENZA CODICE DI ERRORE???
+	
 	for(r=0; r<m->n_rows; r++){
 		for(c=0; c<m->n_cols; c++){
 			m->data[r * m->n_cols + c] = matrix->data[c * m->n_rows + r];
@@ -71,21 +80,33 @@ int mat_transpose_r(mat* m)
 {
 	// change the matrix by reference ("_r")
 	// without swap dimensions this is a conversion between row-major and column-major
-	unsigned int i, j;
-	TYPE temp;
-	TYPE *tmp = (TYPE*) malloc(m->n_rows*m->n_cols * sizeof(TYPE)); // allocate temporary array
-	for(i=0; i<m->n_rows*m->n_cols; i++){
-		j = m->n_cols * (i % m->n_rows) + (i / m->n_rows);
-		tmp[i] = m->data[j];
+	TYPE *tmp;
+	unsigned int r, c, old_rows;
+	
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice input non inizializzata
+	
+	/* Fast path for vectors: data is already contiguous */
+	if(m->n_rows==1 || m->n_cols==1){
+		old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
+		return 1;
+	}
+	
+	tmp = (TYPE*) malloc(m->n_rows*m->n_cols * sizeof(TYPE)); // allocate temporary array
+	if(!tmp){ SLAP_SET_ERR(SLAP_ERR_MEM); return 0; } // errore: non riesce ad allocare il vettore temporaneo
+	
+	for(r=0; r<m->n_rows; r++){
+		for(c=0; c<m->n_cols; c++){
+			tmp[c * m->n_rows + r] = m->data[r * m->n_cols + c];
+		}
 	}
 	free(m->data); // free the previous matrix
 	m->data = tmp; // set the new matrix data
-	temp = m->n_cols; m->n_cols = m->n_rows; m->n_rows = temp; // swap dimensions
+	old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return 1;
 	/* !!!!
-	Swap delle dimensioni con TYPE in mat_transpose_r: temp è dichiarato TYPE (floating point) 
-	per scambiare due unsigned int, manca MEM_CHECK(tmp) dopo malloc, e la documentazione nel 
-	README dice che non alloca memoria quando in realtà alloca un array temporaneo.
+	la documentazione nel README dice che non alloca memoria quando in realtà alloca un array temporaneo!
+	Ma che prende il posto del m->data, quindi non alloca nuova memoria...
 	*/
 }
 
@@ -95,7 +116,9 @@ int mat_scale_r(mat *m, TYPE num)
 {
 	// multiply matrix by a scalar (by reference)
 	unsigned int i;
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice input non inizializzata
 	for(i=0; i<m->n_rows*m->n_cols; i++) m->data[i] *= num;
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	// CONTROLLO DELLA MEMORIA E RITORNARE VALORI DI CONTROLLO
 	return 1;
 }
@@ -104,7 +127,8 @@ mat* mat_scale(const mat *m, TYPE num)
 {
 	// multiply matrix by a scalar
 	mat* res = mat_copy(m);
-	mat_scale_r(res,num);
+	if(!res) return NULL;
+	mat_scale_r(res, num);
 	return res;
 }
 
@@ -113,18 +137,22 @@ int mat_add_r(mat *m1, mat *m2)
 {
 	// reference version (return value in matrix m1)
 	unsigned int i;
+	if(!m1 || !m2){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrici input non inizializzate
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)){
 //		SLAP_ERROR(CANNOT_ADD);
+		SLAP_SET_ERR(SLAP_ERR_DIM); // errore: dimensioni errate
 		return 0;
 	}
 	for(i=0; i<m1->n_rows*m1->n_cols; i++) m1->data[i] += m2->data[i];
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return 1;
 }
 
 mat* mat_add(mat *m1, mat *m2) // forse dovrei usare const mat* ...
 {
 	mat *m = mat_copy(m1);
-	if(!mat_add_r(m, m2)) { mat_free(m); return NULL; }
+	if(!m) return NULL; // controlla che l'input non sia nullo
+	if(!mat_add_r(m, m2)) { mat_free(m); return NULL; } // controlla se fallisce mat_add_r
 	return m;
 }
 
@@ -132,18 +160,22 @@ int mat_sub_r(mat *m1, mat *m2)
 {
 	// reference version (return value in matrix m1)
 	unsigned int i;
+	if(!m1 || !m2){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrici input non inizializzate
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)){
 //		SLAP_ERROR(CANNOT_SUBTRACT);
+		SLAP_SET_ERR(SLAP_ERR_DIM); // errore: dimensione errata
 		return 0;
 	}
 	for(i=0; i<m1->n_rows*m1->n_cols; i++) m1->data[i] -= m2->data[i];
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return 1;
 }
 
 mat* mat_sub(mat *m1, mat *m2) // forse dovrei usare const mat* ...
 {
 	mat *m = mat_copy(m1);
-	if(!mat_sub_r(m, m2)) { mat_free(m); return NULL; }
+	if(!m) return NULL; // controlla che l'input non sia nullo
+	if(!mat_sub_r(m, m2)) { mat_free(m); return NULL; } // controlla se fallisce mat_sub_r
 	return m;
 }
 
@@ -154,10 +186,16 @@ TYPE mat_dot(const mat *v1, const mat *v2)
 	// i vettori possono essere sia due vettori riga che due vettori colonna
 	// se sono delle matrici, sono convertite in vettori equivalenti 
 	// formati dalla concatenzazione di tutte le righe.
-	TYPE sum = 0.0;
+	TYPE sum = (TYPE)0.0;
 	unsigned int i;
-	if(v1->n_rows * v1->n_cols != v2->n_rows * v2->n_cols) return 0.0;
+	if(!v1 || !v2){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // errore: input non allocato
+	if(v1->n_rows * v1->n_cols != v2->n_rows * v2->n_cols){
+		SLAP_SET_ERR(SLAP_ERR_DIM); // errore: dimensione errata
+		return (TYPE)0.0;
+	}
+	
 	for(i=0; i < v1->n_rows * v1->n_cols; i++) sum += v1->data[i] * v2->data[i];
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return sum;
 }
 
@@ -168,8 +206,10 @@ mat* mat_mul(const mat* m1, const mat* m2)
 	mat *m;
 	unsigned int r, c, i;
 	TYPE m1_val; // valore temporaneo per ridurre il numero di moltiplicazioni
+	if(!m1 || !m2){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // errore: NULL input
 	if(!(m1->n_cols == m2->n_rows)){ // Controllo compatibilita' dimensioni
 //		SLAP_ERROR(CANNOT_MULTIPLY);
+		SLAP_SET_ERR(SLAP_ERR_DIM); // errore: dimensione matrici errata
 		return NULL;
 	}
 	m = mat_new(m1->n_rows, m2->n_cols); // also set all values to zero
@@ -177,12 +217,13 @@ mat* mat_mul(const mat* m1, const mat* m2)
 	for(r=0; r<m1->n_rows; r++){ // Cicli ottimizzati per Cache (Row-Major): R -> I -> C
 		for(i=0; i<m1->n_cols; i++){
 			m1_val = m1->data[r*m1->n_cols+i]; // Questo valore rimane costante per tutto l'ultimo ciclo
-			if (fabs(m1_val) < SLAP_ALMOST_ZERO) continue; // Ottimizzazione: se m1_val e' "zero", possiamo saltare l'intera riga. Questo accelera incredibilmente il calcolo con matrici sparse o triangolari.
+			if (fabs(m1_val) < SLAP_ALMOST_ZERO) continue; // Ottimizzazione: se m1_val e' "zero", possiamo saltare l'intera riga. Questo accelera incredibilmente il calcolo con matrici sparse o triangolari. ATTENZIONE A FABS PER I DOUBLE!!!
 			for(c=0; c<m2->n_cols; c++){ // prima questo era messo tra "r" e "i"
 				m->data[r*m->n_cols+c] += m1_val * m2->data[i*m2->n_cols+c];
 			}
 		}
 	}
+	SLAP_SET_ERR(SLAP_OK); // nessun errore
 	return m;
 }
 
@@ -190,9 +231,11 @@ mat* mat_mul(const mat* m1, const mat* m2)
 TYPE mat_trace(const mat *m)
 {
 	// trace of the matrix m
-	TYPE tr = 0;
+	TYPE tr = (TYPE)0.0;
 	unsigned int i;
+	if(!m) { SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; }
 	for(i=0; i<MIN(m->n_rows,m->n_cols); i++) tr += m->data[i * m->n_cols + i];
+	SLAP_SET_ERR(SLAP_OK);
 	return tr;
 }
 
@@ -202,9 +245,11 @@ TYPE mat_l2norm(const mat* m)
 	// L-2 norm (Euclidean)
 	unsigned int i;
 	TYPE sum = 0.0;
-	if(m->n_cols != 1 && m->n_rows != 1) return -1; // only vectors
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
+	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_SET_ERR(SLAP_ERR_NOT_VECTOR); return (TYPE)-1.0; } // errore: only vectors
 	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
-	return sqrt(sum);
+	SLAP_SET_ERR(SLAP_OK);
+	return sqrt(sum); // ATTENZIONE!!! sqrt mi sa che torna SEMPRE double, non TYPE...
 }
 
 
@@ -213,6 +258,7 @@ mat* mat_eye(unsigned int size)
 	// identity square matrix
 	unsigned int i;
 	mat *m = mat_new(size, size);
+	if(!m) return NULL;
 	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+i] = 1.0;
 	return m;
 }
