@@ -7,15 +7,16 @@
 
 mat* eigen_qr(const mat *m, TYPE tolerance, int max_iter)
 {
-	mat *A = mat_copy(m);
+	mat *A, *diag;
 	mat_qr *qr;
 	int i, r, c;
 	short converged;
 	
 	if(m->n_rows != m->n_cols) {
-		mat_free(A);
 		return NULL; // ERROR!! not square matrix
 	}
+	
+	A = mat_copy(m);
 	
 	for(i=0; i<max_iter; i++){
 		qr = mat_qr_solve(A);
@@ -44,7 +45,7 @@ mat* eigen_qr(const mat *m, TYPE tolerance, int max_iter)
 		}
 	}
 //	mat_print(A);
-	mat *diag = mat_get_diag(A);
+	diag = mat_get_diag(A);
 	mat_free(A); // libera la memoria prima di uscire
 	return diag;
 }

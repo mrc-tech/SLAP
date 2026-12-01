@@ -4,7 +4,7 @@
 #ifndef SLAP_CONJ_GRAD
 #define SLAP_CONJ_GRAD
 
-inline TYPE first_member(mat *m){ return m->data[0]; }
+SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
 
 
 mat* mat_conjgrad(const mat *A, const mat *b)
@@ -57,11 +57,8 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 		
 		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
 		
-		// Sicurezza per evitare divisioni per zero se la matrice è malcondizionata
-		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) {
-			mat_free(Ap);
-			break;
-		}
+		
+		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break; // Sicurezza per evitare divisioni per zero se la matrice è malcondizionata
 		alpha = r_dot_r / p_Ap_dot; // alpha = (r^T * r) / (p^T * A * p)
 		
 		// AGGIORNAMENTO VETTORIALE INLINE

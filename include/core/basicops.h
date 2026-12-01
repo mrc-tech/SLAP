@@ -16,7 +16,7 @@
 void mat_print(const mat* matrix)
 {
 	// FARE IN MODO CHE STAMPA COME UNA TABELLA PREORDINATA DAL NUMERO DELLE CIFRE (tutto compatto)
-	int r,c;
+	unsigned int r,c;
 	if(matrix == NULL){
 		printf("NULL\n");
 		return;
@@ -33,7 +33,7 @@ void mat_print(const mat* matrix)
 short mat_equal(const mat* m1, const mat* m2, TYPE tolerance)
 {
 	// return 1 if m1 = m2, else returns 0
-	int i;
+	unsigned int i;
 	if(m1==NULL || m2==NULL) return 0; // basta che uno e' nullo per dire che sono diversi
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)) return 0; // check dimensions
 	for(i=0; i<m1->n_rows*m1->n_cols; i++){
@@ -48,7 +48,7 @@ mat* mat_copy(const mat *m)
 	// Dynamically allocates a new Matrix
 	// Initialise the matrix by copying another one
 	mat *res = mat_new(m->n_rows, m->n_cols);
-	int i;
+	unsigned int i;
 	for(i=0; i<res->n_rows*res->n_cols; i++) res->data[i] = m->data[i];
 	return res;
 }
@@ -58,7 +58,7 @@ mat* mat_transpose(const mat* matrix)
 {
 	// QUALCOSA NON MI CONVINCE CON LA GESTIONE DELLA MEMORIA!!!!
 	mat *m = mat_new(matrix->n_cols, matrix->n_rows); // return matrix
-	int r,c;
+	unsigned int r, c;
 	for(r=0; r<m->n_rows; r++){
 		for(c=0; c<m->n_cols; c++){
 			m->data[r * m->n_cols + c] = matrix->data[c * m->n_rows + r];
@@ -71,7 +71,7 @@ int mat_transpose_r(mat* m)
 {
 	// change the matrix by reference ("_r")
 	// without swap dimensions this is a conversion between row-major and column-major
-	int i, j;
+	unsigned int i, j;
 	TYPE temp;
 	TYPE *tmp = (TYPE*) malloc(m->n_rows*m->n_cols * sizeof(TYPE)); // allocate temporary array
 	for(i=0; i<m->n_rows*m->n_cols; i++){
@@ -82,6 +82,11 @@ int mat_transpose_r(mat* m)
 	m->data = tmp; // set the new matrix data
 	temp = m->n_cols; m->n_cols = m->n_rows; m->n_rows = temp; // swap dimensions
 	return 1;
+	/* !!!!
+	Swap delle dimensioni con TYPE in mat_transpose_r: temp è dichiarato TYPE (floating point) 
+	per scambiare due unsigned int, manca MEM_CHECK(tmp) dopo malloc, e la documentazione nel 
+	README dice che non alloca memoria quando in realtà alloca un array temporaneo.
+	*/
 }
 
 
@@ -89,7 +94,7 @@ int mat_transpose_r(mat* m)
 int mat_scale_r(mat *m, TYPE num)
 {
 	// multiply matrix by a scalar (by reference)
-	int i;
+	unsigned int i;
 	for(i=0; i<m->n_rows*m->n_cols; i++) m->data[i] *= num;
 	// CONTROLLO DELLA MEMORIA E RITORNARE VALORI DI CONTROLLO
 	return 1;
@@ -107,8 +112,8 @@ mat* mat_scale(const mat *m, TYPE num)
 int mat_add_r(mat *m1, mat *m2)
 {
 	// reference version (return value in matrix m1)
-	int i;
-	if((m1->n_rows != m2->n_rows) && (m1->n_cols != m2->n_cols)){
+	unsigned int i;
+	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)){
 //		SLAP_ERROR(CANNOT_ADD);
 		return 0;
 	}
@@ -126,8 +131,8 @@ mat* mat_add(mat *m1, mat *m2) // forse dovrei usare const mat* ...
 int mat_sub_r(mat *m1, mat *m2)
 {
 	// reference version (return value in matrix m1)
-	int i;
-	if((m1->n_rows != m2->n_rows) && (m1->n_cols != m2->n_cols)){
+	unsigned int i;
+	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)){
 //		SLAP_ERROR(CANNOT_SUBTRACT);
 		return 0;
 	}
@@ -150,7 +155,7 @@ TYPE mat_dot(const mat *v1, const mat *v2)
 	// se sono delle matrici, sono convertite in vettori equivalenti 
 	// formati dalla concatenzazione di tutte le righe.
 	TYPE sum = 0.0;
-	int i;
+	unsigned int i;
 	if(v1->n_rows * v1->n_cols != v2->n_rows * v2->n_cols) return 0.0;
 	for(i=0; i < v1->n_rows * v1->n_cols; i++) sum += v1->data[i] * v2->data[i];
 	return sum;
@@ -161,7 +166,7 @@ mat* mat_mul(const mat* m1, const mat* m2)
 {
 	// multiply two matrices
 	mat *m;
-	int r, c, i;
+	unsigned int r, c, i;
 	TYPE m1_val; // valore temporaneo per ridurre il numero di moltiplicazioni
 	if(!(m1->n_cols == m2->n_rows)){ // Controllo compatibilita' dimensioni
 //		SLAP_ERROR(CANNOT_MULTIPLY);
@@ -186,16 +191,16 @@ TYPE mat_trace(const mat *m)
 {
 	// trace of the matrix m
 	TYPE tr = 0;
-	int i;
+	unsigned int i;
 	for(i=0; i<MIN(m->n_rows,m->n_cols); i++) tr += m->data[i * m->n_cols + i];
 	return tr;
 }
 
 
-double mat_l2norm(const mat* m)
+TYPE mat_l2norm(const mat* m)
 {
 	// L-2 norm (Euclidean)
-	int i;
+	unsigned int i;
 	TYPE sum = 0.0;
 	if(m->n_cols != 1 && m->n_rows != 1) return -1; // only vectors
 	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
@@ -206,7 +211,7 @@ double mat_l2norm(const mat* m)
 mat* mat_eye(unsigned int size)
 {
 	// identity square matrix
-	int i;
+	unsigned int i;
 	mat *m = mat_new(size, size);
 	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+i] = 1.0;
 	return m;

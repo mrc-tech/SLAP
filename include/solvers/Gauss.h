@@ -62,7 +62,7 @@ int mat_row_swap_r(mat *m, unsigned int row1, unsigned int row2)
 // Finds the first non-zero element on the col column, under the row row.
 // Used to determine the pivot
 // If not pivot is found, returns -1
-inline int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
+SLAP_INLINE int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
 {
 	int i;
 	for(i=row; i<m->n_rows; i++) if(fabs(m->data[i*m->n_cols+col]) > SLAP_ALMOST_ZERO) return i;

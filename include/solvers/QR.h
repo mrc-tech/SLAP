@@ -13,7 +13,7 @@ typedef struct _mat_qr {
 } mat_qr;
 
 
-mat_qr* mat_qr_new()
+mat_qr* mat_qr_new(void)
 {
 	mat_qr *qr = (mat_qr*)malloc(sizeof(*qr));
 	MEM_CHECK(qr);
@@ -68,18 +68,23 @@ void mat_qr_free(mat_qr *qr)
 
 mat_qr* mat_qr_solve(const mat *m) 
 {
+	int i, j, k;
+	unsigned int rows;
+	unsigned int cols;
+	mat_qr *qr;
+	mat *Q, *R;
+	
 	if (!m || m->n_cols == 0 || m->n_rows == 0) return NULL;// Controlli di sicurezza di base
-	mat_qr *qr = mat_qr_new();
-	mat *Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verrà modificata "in-place"
+	qr = mat_qr_new();
+	Q = mat_copy(m); // Q inizia come una copia speculare di A (m) e verrà modificata "in-place"
 	
 	// R è una matrice triangolare superiore.
 	// Nota: idealmente R per una decomposizione "thin" è di dimensioni (n_cols x n_cols).
 	// Mantengo le dimensioni originali per non rompere il resto del tuo codice.
-	mat *R = mat_new(m->n_rows, m->n_cols); 
-
-	int i, j, k;
-	unsigned int rows = Q->n_rows;
-	unsigned int cols = Q->n_cols;
+	R = mat_new(m->n_rows, m->n_cols);
+	
+	rows = Q->n_rows;
+	cols = Q->n_cols;
 
 	// Modified Gram-Schmidt (MGS) Algorithm
 	/* Il passaggio dalla versione Gram-Schmidt Classica (CGS) alla Gram-Schmidt Modificata (MGS)

@@ -9,7 +9,7 @@ mat* mat_remcol(const mat *m, unsigned int column)
 {
 	// remove the i-th column (start counting from zero)
 	mat *ret;
-	int i, j, k;
+	unsigned int i, j, k;
 	if(column >= m->n_cols){
 //    	SLAP_FERROR(CANNOT_REMOVE_COLUMN, column, m->num_cols);
 		return NULL;
@@ -21,13 +21,17 @@ mat* mat_remcol(const mat *m, unsigned int column)
 		}
 	}
 	return ret;
+	/*
+	mat_remcol e mat_remrow su matrici con 1 sola colonna/riga chiamano 
+	mat_new con dimensione 0, ricevono NULL e lo dereferenziano.
+	*/
 }
 
 mat* mat_remrow(const mat *m, unsigned int row)
 {
 	// remove the i-th row (start counting from zero)
 	mat *ret;
-	int i, j, k;
+	unsigned int i, j, k;
 	if(row >= m->n_rows){
 //    	SLAP_FERROR(CANNOT_REMOVE_ROW, row, m->num_rows);
 		return NULL;
@@ -49,7 +53,7 @@ mat* mat_remrow(const mat *m, unsigned int row)
 mat *mat_getcol(const mat *m, unsigned int col)
 {
 	// return matrix column
-	int j;
+	unsigned int j;
 	mat *res;
 	if(col >= m->n_cols){
 //		SLAP_FERROR(CANNOT_GET_COLUMN, col, m->num_cols);
@@ -60,10 +64,10 @@ mat *mat_getcol(const mat *m, unsigned int col)
 	return res;
 }
 
-double *mat_getcol_array(const mat *m, unsigned int col)
+TYPE *mat_getcol_array(const mat *m, unsigned int col)
 {
 	// return column via array
-	int i;
+	unsigned int i;
 	TYPE *res;
 	if(col >= m->n_cols) return NULL;
 	res = (TYPE*)malloc(m->n_rows * sizeof(TYPE));
@@ -84,13 +88,13 @@ mat *mat_getrow(const mat *m, unsigned int row)
 	return res;
 }
 
-double *mat_getrow_array(const mat *m, unsigned int row)
+TYPE *mat_getrow_array(const mat *m, unsigned int row)
 {
 	// return a row via array
 	TYPE *res;
 	if(row >= m->n_rows) return NULL;
 	res = (TYPE*)malloc(m->n_cols * sizeof(TYPE));
-	memcpy(&res, &m->data[row*m->n_cols], m->n_cols * sizeof(TYPE));
+	memcpy(res, &m->data[row*m->n_cols], m->n_cols * sizeof(TYPE));
 	return res;
 }
 
@@ -98,9 +102,9 @@ double *mat_getrow_array(const mat *m, unsigned int row)
 mat* mat_get_diag(const mat *m)
 {
 	// returns the diagonal of the matrix m as a column vector
-	int N = MIN(m->n_rows,m->n_cols); // for non-square matrices
+	unsigned int N = MIN(m->n_rows,m->n_cols); // for non-square matrices
 	mat *d = mat_new(N,1); // column vector
-	int i;
+	unsigned int i;
 	for(i=0; i<N; i++) d->data[i] = m->data[i*m->n_cols+i];
 	return d;
 }
@@ -108,7 +112,7 @@ mat* mat_get_diag(const mat *m)
 mat* mat_new_diag(unsigned int n, TYPE data[])
 {
 	// create a square diagonal matrix
-	int i;
+	unsigned int i;
 	mat *m = mat_new(n,n); // square matrix
 	for (i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
 	return m;
@@ -122,7 +126,7 @@ mat* mat_cathor(int N, mat **marr) // NON VERIFICATO!!!!!!
 {
 	// concatenate matrices horizontally (same number of rows, aumented number of columns)
 	mat *m;
-	int i, j, k, offset;
+	unsigned int i, j, k, offset;
 	unsigned int lrow, ncols;
 	if (N == 0) return NULL; // No matrices, nothing to return
 	if (N == 1) return mat_copy(marr[0]); // no need for additional computations
@@ -164,7 +168,7 @@ mat* mat_catver(unsigned int N, mat **marr)
 	// concatenate vertically N matrices
 	mat *res;
 	unsigned int numrows = 0;
-	int lcol, i, j, k, offset;
+	unsigned int lcol, i, j, k, offset;
 	if(N == 0) return NULL;
 	if(N == 1) return mat_copy(marr[0]);
 	

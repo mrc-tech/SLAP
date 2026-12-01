@@ -68,7 +68,7 @@ void main()
 	I = mat_init(3,3, (double[]){1,0,0,0,1,0,0,0,1}); // identity matrix
 	
 	// scalar-matrix multiplication:
-	mat_print(mat_smul(A, 2.5)); // print 2.5 * A
+	mat_print(mat_scale(A, 2.5)); // print 2.5 * A
 	
 	// vector-vector multiplication:
 	u = mat_init(3,1, (double[]){1,2,3}); // column vector
@@ -106,7 +106,7 @@ void main()
 	printf("x =\n"); mat_print(x);
 	
 	printf("\n\n\nGauss elimination of A:\n");
-	print_mat(mat_GaussJordan(A));
+	mat_print(mat_GaussJordan(A));
 	
 	mat_free(A); mat_free(b);
 }
@@ -133,7 +133,8 @@ void main()
 	- [ ] error handling <!-- Creerei una variabile globale int slap_errno; (simile allo standard errno del C) con una enum di codici di errore (SLAP_ERR_MEM, SLAP_ERR_DIM, SLAP_ERR_SINGULAR). Se una funzione fallisce, setta slap_errno e ritorna NULL. L'utente deciderà se e come crashare. -->
 	- [ ] `push_back()` like `vector<TYPE>` for vectors (column or row matrices)
 	- [ ] `__attribute__((cleanup(mat_free)))` prima della definizione delle matrici che devono auto-eliminarsi? (NON COMPATIBILE CON DOS)
-	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori)
+	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). Mi pare che sia cosi'!
+	- [ ] chiamare, invece di `TYPE`, `REAL`? Sarebbe piu' chiaro
 - [ ] **BASIC OPERATIONS**
 	- [ ] multiplication
 		- [ ] Strassen

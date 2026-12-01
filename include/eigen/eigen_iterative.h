@@ -16,12 +16,14 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, int max
 	 * max_iter: Limite di sicurezza (es. 1000)
 	 */
 	int n = A->n_rows;
-	mat *v = mat_new(n, 1);
-	mat *w = mat_new(n, 1);
+	mat *v, *w;
 	int i, r, c, iter;
-	TYPE lambda = 0.0, lambda_old = 0.0, norm;
+	TYPE lambda = 0.0, lambda_old = 1.0, norm;
 
 	if(A->n_rows != A->n_cols) return 0.0; // Solo matrici quadrate
+	
+	v = mat_new(n, 1);
+	w = mat_new(n, 1);
 
 	// 1. Inizializziamo il vettore v con tutti 1.0 e lo normalizziamo
 	for(i=0; i<n; i++) v->data[i] = 1.0;

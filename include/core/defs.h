@@ -5,12 +5,27 @@
 
 #include <float.h> // <-- FONDAMENTALE per i limiti numerici
 
+/* Platform detection */
+#if defined(__MSDOS__) || defined(MSDOS) || defined(_MSDOS)
+    #define SLAP_DOS 1
+#endif
+
+
 #ifndef TYPE // data type of the matrix
     #ifdef __MSDOS__ // MS-DOS system
-        #pragma message You are compiling using Borland C++ version __BORLANDC__.
+    	#ifdef __BORLANDC__
+        	#pragma message You are compiling using Borland C++ version __BORLANDC__.
+        #endif
         #define SLAP_DOS
         #define TYPE long double
         #define SLAP_FORMAT "%Lf" // L maiuscola per i long double
+        /*Definire TYPE come long double su DOS è controproducente: senza coprocessore 8087 
+		l'emulazione software è lentissima, occupa 10 byte per elemento (riducendo ancora il 
+		limite di 64 KB per singola malloc in Real Mode 16-bit) e tutte le chiamate a fabs() 
+		e sqrt() nel codice convertono silenziosamente a double, annullando il vantaggio di 
+		precisione. Molto meglio default su double (con #ifndef SLAP_TYPE per permettere 
+		all'utente di scegliere float su DOS/embedded) e definire macro wrapper SLAP_FABS(x) 
+		e SLAP_SQRT(x) (fabsf/fabs/fabsl).*/
         
         // In MS-DOS long double e' spesso 80-bit.
         // LDBL_EPSILON e' circa 1.08e-19. 
@@ -36,8 +51,19 @@
     #endif
 #endif // TYPE
 
+
+/* Portable inline qualifier (C89 fallback to static) */
+#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 199901L
+    #define SLAP_INLINE static inline
+#elif defined(_MSC_VER)
+    #define SLAP_INLINE static __inline
+#else
+    #define SLAP_INLINE static
+#endif // SLAP_INLINE
+
+
 #ifndef SLAP_DEBUG
-#define SLAP_DEBUG 0 // no debug
+	#define SLAP_DEBUG 0 // no debug
 #endif
 
 
@@ -54,9 +80,20 @@
 	a = b; \
 	b = _temp;
 
+#define SLAP_SWAP(a, b)         \
+    do {                        \
+        TYPE slap_tmp_ = (a);   \
+        (a) = (b);              \
+        (b) = slap_tmp_;        \
+    } while (0)
+
 
 #define MAX(a,b) (((a) > (b)) ? (a) : (b))
 #define MIN(a,b) (((a) < (b)) ? (a) : (b))
+
+/* C89-safe math wrappers (fabsf/sqrtf are C99-only) */
+#define SLAP_FABS(x) ((SLAP_TYPE)fabs((double)(x)))
+#define SLAP_SQRT(x) ((SLAP_TYPE)sqrt((double)(x)))
 	
 
 

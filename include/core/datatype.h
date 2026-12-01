@@ -29,7 +29,7 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 {
 	// create a new double matrix
 	mat * m; // return matrix
-	int i;
+	unsigned int i;
 	
 	if(num_rows == 0) { /*SLAP_ERROR(INVALID_ROWS);*/ return NULL; }
 	if(num_cols == 0) { /*SLAP_ERROR(INVALID_COLS);*/ return NULL; }
@@ -56,29 +56,37 @@ void mat_free(mat* matrix)
 }
 
 
-inline TYPE mat_get(const mat* M, unsigned int row, unsigned int col) { return M->data[row*M->n_cols + col]; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
-inline void mat_set(const mat* M, unsigned int row, unsigned int col, TYPE val) { M->data[row*M->n_cols + col] = val; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
+SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col) { return M->data[row*M->n_cols + col]; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
+SLAP_INLINE void mat_set(const mat* M, unsigned int row, unsigned int col, TYPE val) { M->data[row*M->n_cols + col] = val; } // row-major CONTROLLARE LA VALIDITA` DEGLI INDICI!!!!!
 
-inline unsigned int mat_size(const mat* M) { return M->n_rows * M->n_cols; }
+SLAP_INLINE unsigned int mat_size(const mat* M) { return M->n_rows * M->n_cols; }
 
 
 mat* mat_init(unsigned int num_rows, unsigned int num_cols, TYPE data[])
 {
-	int i;
+	unsigned int i;
 	mat *m = mat_new(num_rows,num_cols);
-	for (i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
+	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
 	return m;
 }
 
 #ifdef SLAP_DOS
 #include <stdarg.h>
-mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...) {
+mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...)
+{
+	/* in C gli argomenti variadici non vengono convertiti al tipo atteso. 
+	Se l'utente scrive mat_init_DOS(2, 2, 1, 2, 3, 4), gli interi vengono 
+	messi sullo stack come int (2 byte in DOS!), ma va_arg(valist, TYPE) 
+	legge double (8 byte) o long double (10 byte), corrompendo la lettura. 
+	In C89 l'alternativa davvero sicura e portabile è passare un array statico 
+	locale (static TYPE d[] = {1, 2, 3, 4}; mat_init(2, 2, d);), che funziona 
+	identico su Turbo C, MSVC e GCC.*/
 	va_list valist;
-	int i;
+	unsigned int i;
 	mat *m = mat_new(num_rows, num_cols);
 	if(!m) return NULL; // Controllo di sicurezza aggiuntivo
 	va_start(valist, num_cols); // L'ultimo parametro fisso e' num_cols
-	for (i=0; i<num_rows*num_cols; i++) {
+	for(i=0; i<num_rows*num_cols; i++) {
 		// Usa esplicitamente TYPE per far coincidere le dimensioni sullo stack
 		m->data[i] = (TYPE)va_arg(valist, TYPE); 
 	}

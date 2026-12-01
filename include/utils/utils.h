@@ -7,12 +7,15 @@
 mat* mat_fromfile(FILE *f)
 {
 	mat *m;
-	int r,c;
+	unsigned int r, c;
 	unsigned int num_rows = 0, num_cols = 0;
 	fscanf(f, "%u", &num_rows);
 	fscanf(f, "%u", &num_cols);
+	/*
+	NON CONTROLLA IL VALORE TORNATO DA FSCANF!!!
+	*/
 	m = mat_new(num_rows, num_cols);
-	for(r=0; r<m->n_rows; r++){
+	if(m != NULL) for(r=0; r<m->n_rows; r++){
 		for(c=0; c<m->n_cols; c++){
 			fscanf(f, SLAP_FORMAT, &m->data[r * m->n_cols + c]);
 		}
