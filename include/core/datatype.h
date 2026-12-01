@@ -43,6 +43,10 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 		return NULL;
 	}
 	count = num_rows * num_cols;
+	if (count > ((unsigned int)-1) / sizeof(TYPE)) { SLAP_SET_ERR(SLAP_ERR_OVERFLOW); return NULL; }
+	/* controlli che num_rows * num_cols non superi unsigned int, ma poi passi count * sizeof(TYPE) a calloc. 
+	Su Turbo C++ (16-bit) size_t arriva a 65535 byte: una matrice 90 x 90 di long double (8100 elementi, 81000 byte) 
+	supera il controllo, wrappa a 15464 byte e corrompe l'heap. */
 	
 	m = (mat*)malloc(sizeof(mat));
 //	MEM_CHECK(m);

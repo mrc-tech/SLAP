@@ -18,7 +18,7 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, unsigne
 	unsigned int n = A->n_rows;
 	mat *v, *w;
 	unsigned int i, r, c, iter;
-	TYPE lambda = 0.0, lambda_old = 1.0, norm;
+	TYPE lambda = 0.0, lambda_old = 0.0, norm;
 
 	if(A->n_rows != A->n_cols) return 0.0; // Solo matrici quadrate
 	
@@ -26,9 +26,12 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, unsigne
 	w = mat_new(n, 1);
 
 	// 1. Inizializziamo il vettore v con tutti 1.0 e lo normalizziamo
-	for(i=0; i<n; i++) v->data[i] = 1.0;
+//	for(i=0; i<n; i++) v->data[i] = 1.0;
+	/* inizializza v con valori non tutti uguali per evitare che v sia ortogonale 
+	all'autovettore dominante su matrici simmetriche. */
+	for(i=0; i<n; i++) v->data[i] = (TYPE)(1.0 + 0.1 * (double)i);
 	norm = mat_l2norm(v);
-	for(i=0; i<n; i++) v->data[i] /= norm;
+	for(i=0; i<n; i++) v->data[i] /= norm; // versore (normalizzato)
 
 	for(iter = 0; iter < max_iter; iter++) {
 		
@@ -47,7 +50,7 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, unsigne
 		}
 
 		// 4. Controllo di convergenza
-		if (fabs(lambda - lambda_old) < tolerance) break;
+		if (iter > 0 && fabs(lambda - lambda_old) < tolerance) break;
 		lambda_old = lambda;
 
 		// 5. Normalizziamo w per ottenere il nuovo v

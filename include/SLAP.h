@@ -1,5 +1,6 @@
 /*
 	Simple Linear Algebra Package (SLAP)
+	version: 0.4-beta
 */
 #include <stdlib.h>
 #include <string.h>	// for memory menagement functions

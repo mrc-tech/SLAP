@@ -92,8 +92,14 @@
 #define MIN(a,b) (((a) < (b)) ? (a) : (b))
 
 /* C89-safe math wrappers (fabsf/sqrtf are C99-only) */
-#define SLAP_FABS(x) ((SLAP_TYPE)fabs((double)(x)))
-#define SLAP_SQRT(x) ((SLAP_TYPE)sqrt((double)(x)))
+#define SLAP_FABS(x) ((TYPE)fabs((double)(x)))
+#define SLAP_SQRT(x) ((TYPE)sqrt((double)(x)))
+
+/*
+Per il valore assoluto ti conviene una funzione inline pura senza <math.h>, 
+che funziona alla massima precisione per float, double e long double:
+SLAP_INLINE TYPE slap_fabs(TYPE x) { return (x < (TYPE)0.0) ? -x : x; }
+*/
 	
 /* Error codes */
 typedef enum {

@@ -245,11 +245,18 @@ TYPE mat_l2norm(const mat* m)
 	// L-2 norm (Euclidean)
 	unsigned int i;
 	TYPE sum = 0.0;
+	TYPE scale = (TYPE)0.0; // elemento piu' grande in assoluto
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
 	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_SET_ERR(SLAP_ERR_NOT_VECTOR); return (TYPE)-1.0; } // errore: only vectors
-	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
+//	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
+	/* accumulando direttamente sum += x[i] * x[i], un vettore con componenti intorno a 1e200 in double 
+	manda sum a INF anche se la norma è finita. Scalando per il massimo elemento assoluto (scale), 
+	norm = scale * sqrt(sum((x[i]/scale)^2)), 
+	il calcolo diventa immune sia a overflow che a underflow. */
+	for(i=0; i<m->n_rows*m->n_cols; i++) if(fabs(m->data[i]) > scale) scale = fabs(m->data[i]); // scale = massimo del valore assoluto
+	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += (m->data[i]/scale) * (m->data[i]/scale); // valido per vettori riga e colonna
 	SLAP_SET_ERR(SLAP_OK);
-	return sqrt(sum); // ATTENZIONE!!! sqrt mi sa che torna SEMPRE double, non TYPE...
+	return scale * sqrt(sum); // ATTENZIONE!!! sqrt mi sa che torna SEMPRE double, non TYPE...
 }
 
 

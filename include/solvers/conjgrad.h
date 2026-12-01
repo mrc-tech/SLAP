@@ -27,12 +27,14 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	mat *Ap = mat_new(1, n); 
 	
 	// 1. Inizializzazione: r = b - A*x
-	mat *Ax = mat_mul(A, x);
-	for(i = 0; i < n; i++) {
-		rv->data[i] = b->data[i] - Ax->data[i];
-		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 è uguale al residuo r_0
-	}
-	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
+//	mat *Ax = mat_mul(A, x); // x e' zero. Quindi fa O(n^2) moltiplicazioni per zero e un'allocazione superflua
+//	for(i = 0; i < n; i++) {
+//		rv->data[i] = b->data[i] - Ax->data[i];
+//		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 è uguale al residuo r_0
+//	}
+//	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
+	memcpy(rv->data, b->data, n*sizeof(TYPE));
+	memcpy(p->data,  b->data, n*sizeof(TYPE));
 	
 	r_dot_r = mat_dot(rv, rv); // Calcoliamo il prodotto scalare r^T * r iniziale
 	
@@ -68,6 +70,8 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 			rv->data[i] -= alpha * Ap->data[i]; // r_{k+1} = r_k - alpha * A * p_k
 		}
 		r_dot_r_new = mat_dot(rv, rv); // r_{k+1}^T * r_{k+1}
+		/* conviene spostare il controllo di convergenza subito dopo r_dot_r_new = mat_dot(rv, rv); 
+		per uscire prima di aggiornare beta e p quando il residuo è già sotto soglia.*/
 		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
 		
 		// AGGIORNAMENTO DIREZIONE INLINE

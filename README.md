@@ -129,15 +129,18 @@ void main()
 
 # ToDo
 <!--  v0.3-beta  to  v0.4-beta  -->
-- [ ] seguire il *Semantic Versioning* (semver.org)
+- [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi)
+- [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
+		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
 	- [ ] error handling <!-- Creerei una variabile globale int slap_errno; (simile allo standard errno del C) con una enum di codici di errore (SLAP_ERR_MEM, SLAP_ERR_DIM, SLAP_ERR_SINGULAR). Se una funzione fallisce, setta slap_errno e ritorna NULL. L'utente deciderà se e come crashare. -->
 	- [ ] `push_back()` like `vector<TYPE>` for vectors (column or row matrices)
 	- [ ] `__attribute__((cleanup(mat_free)))` prima della definizione delle matrici che devono auto-eliminarsi? (NON COMPATIBILE CON DOS)
-	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). Mi pare che sia cosi'!
+	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). *Mi pare che sia cosi'!*
 	- [ ] chiamare, invece di `TYPE`, `REAL`? Sarebbe piu' chiaro
 	- [ ] Mettere, con `SLAP_IMPLEMENTATION` l'implementazione delle funzioni separate dalle dichiarazioni? Non so come mai dovrei fare questa cosa... (vedere quello che mi aveva consigliato Gemini il 01/12/2026)
+		- [ ] Definizione globale di slap_errno nell'header: int slap_errno = SLAP_OK; senza #ifdef SLAP_IMPLEMENTATION (insieme alle funzioni non-SLAP_INLINE) impedisce di includere SLAP.h in più di un file .c nello stesso progetto (errore di multiple definition al linker)
 - [ ] **BASIC OPERATIONS**
 	- [ ] multiplication
 		- [ ] Strassen
@@ -146,6 +149,7 @@ void main()
 	- [ ] QR
 		- [ ] Householder method <!-- numericamente superiore a MGS (Gram-Schmidt modificato) -->
 		- [ ] Gibs rotations? Rotazioni di Givens? <!-- Sono eccellenti per annullare singoli elementi (utili per matrici sparse o a banda), ma per matrici dense piene, Householder richiede meno operazioni matematiche (Flops). -->
+		- [ ] Dimensioni incoerenti di qr->R: mat_qr_solve alloca R come m->n_rows x m->n_cols, ma poi la indicizza ovunque con passo cols `(k * cols + j)`. Su una matrice rettangolare 5 x 3 spreca memoria e rompe mat_mul(qr->Q, qr->R) (che fallisce perché Q è 5 x 3 e R è 5 x 3 invece di 3 x 3). Alloca qr->R = mat_new(cols, cols);
 	- [ ] Cholesky factorization <!-- Assolutamente da aggiungere. Se una matrice è Simmetrica e Definita Positiva (SPD), Cholesky (A=LLT) è grande il doppio più veloce della fattorizzazione LU e usa metà della memoria. Il codice C per Cholesky richiede a malapena 15 righe -->
 	- [ ] Singular Value Decomposition (SVD) <!-- Solitamente si riduce la matrice a forma bidiagonale (con Householder) e poi si applica un algoritmo QR iterativo implicito. Richiede molta memoria allocata per matrici di grosse dimensioni. La PCA invece sarà un gioco da ragazzi una volta che avrai un calcolatore affidabile di autovalori/autovettori o SVD (basta centrare i dati e calcolare la decomposizione). -->
 	- [ ] Principal Component Analysis (PCA)
@@ -184,6 +188,8 @@ void main()
 		- [ ] Cholesky
 		- [ ] altri metodi definiti nei video Youtube?
 	- [ ] exponent
+	- [ ] norms
+		- [ ] mat_norm_Frobenius ha ancora memory leak e formula errata: fa tmp = mat_transpose(m); tmp = mat_mul(m, tmp); perdendo il primo puntatore, esegue un prodotto $O(n^3)$ inutile e restituisce $\Vert{}A\Vert{}_F^2$ invece della radice quadrata. Va sostituita con un ciclo lineare $O(n^2)$ su m->data e sqrt(sum).
 	- [ ] least squares (_example_)
 	- [ ] order of a matrix
 	- [ ] conjugate matrix
@@ -214,6 +220,12 @@ void main()
 		- [ ] generalized minimum residual (`gmres`)
 		- [ ] quasi-minimal residual (`qmr`)
 		- [ ] transpose-free quasi-minimal residual (`tfqmr`)
+-->
+
+<!-- v0.4-beta
+- fixed convertion from int to unsigned int
+- better memory menagement and optimization
+
 -->
 
 

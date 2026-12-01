@@ -7,6 +7,11 @@
 
 mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 {
+	/* l'algoritmo QR base senza shift funziona bene per matrici simmetriche 
+	(autovalori reali), ma su matrici generiche con autovalori complessi coniugati 
+	(come una matrice di rotazione) gli elementi sottodiagonali oscillano senza mai andare a zero, 
+	consumando sempre tutte le max_iter iterazioni. 
+	Tienilo a mente nei test finché non aggiungerai la riduzione di Hessenberg e lo shift di Wilkinson. */
 	mat *A, *diag;
 	mat_qr *qr;
 	unsigned int i, r, c;
@@ -20,6 +25,7 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 	
 	for(i=0; i<max_iter; i++){
 		qr = mat_qr_solve(A);
+		if(!qr) return NULL; // MI SA CHE DA PROBLEMI DI GESTIONE DELLA MEMORIA
 		mat_free(A); // avoid memory leakage
 		A = mat_mul(qr->R, qr->Q); // update A matrix for i-th step
 		mat_qr_free(qr); // free used memory for QR decomposition
