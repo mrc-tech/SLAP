@@ -186,7 +186,10 @@ void main()
 		- [ ] valori di default per tolleranza e massimo numero di iterazioni
 		- [ ] forma di Hessenberg per aumentare l'efficienza <!-- Prima di avviare il ciclo QR, usa Householder per ridurre la matrice originale in forma di Hessenberg superiore (zeri sotto la prima sotto-diagonale). Una matrice di Hessenberg conserva questa forma attraverso le iterazioni QR, abbassando il costo iterativo da O(n^4) a O(n^3) -->
 		- [ ] implicit QR algorithm? <!-- Se non implementi uno "Shift" (es. Wilkinson Shift), l'algoritmo QR standard potrebbe convergere così lentamente da sembrare bloccato. Sottraendo una costante sI prima di QR accelera enormemente la convergenza. -->
-	- [ ] ...
+	- [x] inverse method
+	- [ ] subspace itereration
+		- [x] test sugli autovalori
+		- [ ] il test sugli autovettori non passa al 100%
 - [ ] **ADVANCED OPERATIONS**
 	- [ ] determinant
 		- [ ] Sviluppo di Laplace

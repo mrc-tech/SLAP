@@ -2196,6 +2196,112 @@ Arrestare il ciclo controllando solo $\vert{}\lambda^{(m)} - \lambda^{(m-1)}\ver
 \end{itemize}
 
 
+\subsection{Subspace Iteration}
+
+\subsubsection{Dal Vettore al Sottospazio: Principio e Formulazione}
+
+La Subspace Iteration (nota anche come Simultaneous Iteration o Block Power Method) generalizza il metodo delle potenze dirette sostituendo il singolo vettore iterato $v \in \mathbb{R}^n$ con una matrice $V \in \mathbb{R}^{n \times k}$ ($1 \le k \le n$) le cui colonne formano una base ortonormale di un sottospazio $k$-dimensionale $\mathcal{S}_m = \operatorname{span}(V_m)$.
+
+Il passaggio dal singolo vettore al sottospazio risolve tre limiti strutturali della Power Iteration classica:
+\begin{enumerate}
+\item Autovalori multipli o ravvicinati (cluster): se $\vert{}\lambda_1\vert{} = \vert{}\lambda_2\vert{}$ oppure $\vert{}\lambda_2 / \lambda_1\vert{} \approx 1$, il metodo delle potenze su un singolo vettore non converge o converge con estrema lentezza.
+\item Instabilità della deflazione sequenziale: calcolare gli autovalori uno alla volta sottraendo componenti (deflazione di Hotelling o Wielandt) accumula gli errori di arrotondamento dei primi autovettori nel calcolo dei successivi.
+\item Sfruttamento della memoria e cache: moltiplicare $A$ per un blocco di $k$ vettori contemporaneamente ($Z = A V$) riutilizza gli elementi di $A$ già caricati in cache, risultando molto più efficiente di $k$ prodotti matrice-vettore separati.
+\end{enumerate}
+
+\paragraph{L'algoritmo base (con ortonormalizzazione QR)}
+Dato un blocco iniziale $V_0 \in \mathbb{R}^{n \times k}$ con colonne ortonormali ($V_0^T V_0 = I_k$), al passo $m = 0, 1, 2, \dots$ si eseguono due operazioni:
+\begin{enumerate}
+\item Applicazione dell'operatore:$$Z_m = A V_m$$
+\item Ortonormalizzazione tramite decomposizione QR thin:$$Z_m = V_{m+1} R_{m+1}$$
+\end{enumerate}
+dove $V_{m+1} \in \mathbb{R}^{n \times k}$ soddisfa $V_{m+1}^T V_{m+1} = I_k$ e $R_{m+1} \in \mathbb{R}^{k \times k}$ è triangolare superiore.
+
+\paragraph{Perché la fattorizzazione QR è indispensabile}
+In aritmetica esatta, per induzione vale l'identità:
+$$\operatorname{span}(V_m) = \operatorname{span}(A^m V_0)$$
+Se si applicasse ripetutamente $A$ senza ortonormalizzare ($Z_m = A^m V_0$), tutte le $k$ colonne di $Z_m$ verrebbero dominati dalla componente lungo l'autovettore principale $u_1$, collassando numericamente verso un sottospazio di rango $1$. La decomposizione QR sottrae continuamente da ciascuna colonna le componenti lungo le colonne precedenti, preservando l'indipendenza lineare e mantenendo il numero di condizionamento di $V_m$ pari a $1$ ($\kappa_2(V_m) = 1$).
+
+\subsubsection{Analisi della Convergenza e Angoli Canonici}
+
+Ordiniamo gli autovalori di $A \in \mathbb{R}^{n \times n}$ per modulo decrescente:
+$$\vert{}\lambda_1\vert{} \ge \vert{}\lambda_2\vert{} \ge \dots \ge \vert{}\lambda_k\vert{} > \vert{}\lambda_{k+1}\vert{} \ge \dots \ge \vert{}\lambda_n\vert{}$$
+Supponiamo che valga la separazione stretta $\vert{}\lambda_k\vert{} > \vert{}\lambda_{k+1}\vert{}$. Sia $\mathcal{U}_k$ il sottospazio invariante dominante di dimensione $k$ associato a $\{\lambda_1, \dots, \lambda_k\}$, e sia $\mathcal{U}_{n-k}$ il sottospazio invariante complementare associato a $\{\lambda_{k+1}, \dots, \lambda_n\}$.
+
+\paragraph{Condizione sul sottospazio iniziale $V_0$}
+Affinché la successione di sottospazi $\mathcal{S}_m = \operatorname{span}(V_m)$ converga a $\mathcal{U}_k$, è necessario e sufficiente che $V_0$ non contenga alcun vettore non nullo ortogonale a $\mathcal{U}_k$ (ovvero la proiezione di $\operatorname{span}(V_0)$ su $\mathcal{U}_k$ lungo $\mathcal{U}_{n-k}$ deve avere dimensione piena $k$). In termini matriciali, se $U = [U_k \mid U_{n-k}]$ è la base degli autovettori (o di Schur), con:
+$$U^{-1} V_0 = \begin{bmatrix} C_1 \\ C_2 \end{bmatrix}, \qquad C_1 \in \mathbb{R}^{k \times k}, \; C_2 \in \mathbb{R}^{(n-k) \times k}$$
+la condizione di non-ortogonalità equivale a richiedere che $C_1$ sia invertibile ($\det(C_1) \neq 0$).
+
+\paragraph{Dimostrazione del tasso di convergenza}
+Nel caso in cui $A$ sia diagonalizzabile ($A = U \Lambda U^{-1}$ con $\Lambda = \operatorname{diag}(\Lambda_1, \Lambda_2)$), si ha:$$A^m V_0 = U \begin{bmatrix} \Lambda_1^m & 0 \\ 0 & \Lambda_2^m \end{bmatrix} \begin{bmatrix} C_1 \\ C_2 \end{bmatrix} = U_k \Lambda_1^m C_1 + U_{n-k} \Lambda_2^m C_2$$Poiché $\Lambda_1$ ha autovalori di modulo $\ge \vert{}\lambda_k\vert{} > 0$ e $C_1$ è invertibile, possiamo moltiplicare a destra per la matrice invertibile $(\Lambda_1^m C_1)^{-1}$ senza alterare il sottospazio generato dalle colonne:$$\operatorname{span}(V_m) = \operatorname{span}(A^m V_0) = \operatorname{span}\!\left( U_k + U_{n-k} \Lambda_2^m C_2 C_1^{-1} \Lambda_1^{-m} \right)$$Stimando la norma del termine perturbativo $E_m = \Lambda_2^m C_2 C_1^{-1} \Lambda_1^{-m}$ si ottiene:$$\Vert{}E_m\Vert{}_2 \le \Vert{}\Lambda_2^m\Vert{}_2 \, \Vert{}C_2 C_1^{-1}\Vert{}_2 \, \Vert{}\Lambda_1^{-m}\Vert{}_2 = O\!\left( \left\vert{} \frac{\lambda_{k+1}}{\lambda_k} \right\vert{}^m \right)$$La distanza tra i sottospazi $\mathcal{S}_m$ e $\mathcal{U}_k$, misurata tramite il seno del massimo angolo canonico $\theta_{\max}(\mathcal{S}_m, \mathcal{U}_k)$, decade geometricamente con fattore di contrazione $\rho$:$$\sin \theta_{\max}(\mathcal{S}_m, \mathcal{U}_k) = O(\rho^m), \qquad \rho = \frac{\vert{}\lambda_{k+1}\vert{}}{\vert{}\lambda_k\vert{}} < 1$$Questo risultato spiega perché la Subspace Iteration sia immune ai cluster interni: anche se $\lambda_1 = \lambda_2 = \dots = \lambda_k$, il rapporto che governa la convergenza del sottospazio dipende esclusivamente dal salto spettrale al bordo $\vert{}\lambda_{k+1}\vert{} / \vert{}\lambda_k\vert{}$.
+
+\subsubsection{La Proprietà di Annidamento (Flag) e i Vettori di Schur}
+
+Un aspetto fondamentale della Subspace Iteration con decomposizione QR è capire a cosa convergono le singole colonne di $V_m$, oltre al sottospazio nel suo complesso.
+
+Poiché $Z_m = V_{m+1} R_{m+1}$ con $R_{m+1}$ triangolare superiore, per ogni $j \in \{1, \dots, k\}$ le prime $j$ colonne di $V_{m+1}$ generano esattamente lo stesso sottospazio delle prime $j$ colonne di $Z_m = A V_m$. Di conseguenza, la fattorizzazione QR evolve contemporaneamente una bandiera (flag) di sottospazi annidati:
+$$\operatorname{span}(v_1^{(m)}) \subset \operatorname{span}(v_1^{(m)}, v_2^{(m)}) \subset \dots \subset \operatorname{span}(v_1^{(m)}, \dots, v_k^{(m)})$$
+Per ogni $j = 1, \dots, k$, se $\vert{}\lambda_j\vert{} > \vert{}\lambda_{j+1}\vert{}$, il sottospazio generato dalle prime $j$ colonne converge a $\mathcal{U}_j$ con velocità $O(\vert{}\lambda_{j+1}/\lambda_j\vert{}^m)$. Da questa proprietà discendono due comportamenti distinti:
+
+\paragraph{Caso A: Matrice Simmetrica ($A = A^T$)}
+Gli autovettori di una matrice simmetrica sono mutuamente ortogonali. Poiché $V_m$ ha colonne ortonormali e $\operatorname{span}(v_1^{(m)}, \dots, v_j^{(m)}) \to \operatorname{span}(u_1, \dots, u_j)$ per ogni $j$, per ortogonalità reciproca ogni singola colonna $v_j^{(m)}$ converge direttamente all'autovettore esatto $u_j$ (a meno del segno $\pm 1$), e gli elementi diagonali della matrice proiettata convergono agli autovalori:
+$$\lim_{m \to \infty} (V_m^T A V_m)_{j,j} = \lambda_j$$
+
+\paragraph{Caso B: Matrice Generica Non Simmetrica ($A \neq A^T$)}
+In una matrice non simmetrica gli autovettori $\{u_1, \dots, u_k\}$ non sono ortogonali tra loro, mentre le colonne di $V_m$ sono vincolate a essere ortonormali ($V_m^T V_m = I_k$). Pertanto:
+\begin{itemize}
+\item Le colonne di $V_m$ non convergono agli autovettori di $A$, bensì ai vettori di Schur $Q_k = [q_1, \dots, q_k]$, ovvero la base ortonormale che riduce $A$ alla forma di Schur parziale:$$A Q_k = Q_k T_k$$dove $T_k = Q_k^T A Q_k \in \mathbb{R}^{k \times k}$ è triangolare superiore (o quasi-triangolare superiore con blocchi $2 \times 2$ in presenza di autovalori complessi coniugati).
+\item Gli autovalori di $A$ sono comunque presenti sulla diagonale di $T_k$, ma per ottenere gli autovettori destri di $A$ è necessario risolvere il piccolo problema agli autovalori $k \times k$:$$T_k Y = Y \Lambda_k \implies X_k = Q_k Y$$dove le colonne di $X_k \in \mathbb{R}^{n \times k}$ sono gli autovettori effettivi di $A$ (non più ortogonali tra loro).
+\end{itemize}
+
+\subsubsection{Accelerazione di Rayleigh-Ritz}
+
+Nella pratica numerica, la Subspace Iteration pura ($Z_m = A V_m$, $Z_m = V_{m+1} R_{m+1}$) viene quasi sempre combinata con la proiezione di Rayleigh-Ritz, che ne migliora drasticamente sia la velocità di convergenza sia la qualità delle stime.
+
+\paragraph{Formulazione dell'iterazione con Rayleigh-Ritz}
+Dato il sottospazio corrente rappresentato dalla base ortonormale $V_m \in \mathbb{R}^{n \times k}$:
+\begin{itemize}
+\item Si calcola $Z_m = A V_m$.
+\item Proiezione di Galerkin (matrice di Rayleigh): si costruisce la matrice ridotta $k \times k$:$$H_m = V_m^T Z_m = V_m^T A V_m \in \mathbb{R}^{k \times k}$$(Se $A$ è simmetrica, $H_m$ è simmetrica).
+\item Problema ridotto $k \times k$: si calcola la decomposizione spettrale (o di Schur) di $H_m$:$$H_m Y_m = Y_m \Theta_m$$dove $\Theta_m = \operatorname{diag}(\theta_1, \dots, \theta_k)$ contiene i valori di Ritz (approssimazioni degli autovalori) ordinati per modulo decrescente, e $Y_m \in \mathbb{R}^{k \times k}$ contiene le coordinate dei vettori di Ritz nel sottospazio.
+\item Rotazione della base: si aggiorna il blocco ruotando $Z_m$ (oppure $V_m$) tramite $Y_m$ e ri-ortogonalizzando:$$\tilde{Z}_m = Z_m Y_m, \qquad \tilde{Z}_m = V_{m+1} R_{m+1}$$(Nel caso simmetrico $Y_m$ è già ortogonale, quindi $W_m = V_m Y_m$ è già ortonormale e il passo successivo $V_{m+1} R_{m+1} = A W_m$ ri-ortogonalizza direttamente i vettori di Ritz).
+\end{itemize}
+
+\paragraph{Perché Rayleigh-Ritz accelera la convergenza}
+\begin{itemize}
+\item Disaccoppiamento immediato delle direzioni: nella versione senza Rayleigh-Ritz, anche dopo che $\mathcal{S}_m$ ha raggiunto $\mathcal{U}_k$, le singole colonne continuano a ruotare lentamente le une verso le altre al ritmo $\vert{}\lambda_{j+1}/\lambda_j\vert{}^m$. La rotazione tramite $Y_m$ allinea istantaneamente ciascuna colonna alla migliore combinazione lineare possibile all'interno di $\mathcal{S}_m$.
+\item Accuratezza quadratica sui valori di Ritz (caso simmetrico): per il teorema di stazionarietà di Rayleigh-Ritz, se l'angolo tra il sottospazio $\mathcal{S}_m$ e l'autovettore $u_j$ è $\phi_j$, l'errore sul valore di Ritz soddisfa:$$\vert{}\theta_j - \lambda_j\vert{} = O(\sin^2 \phi_j) = O\!\left( \left\vert{} \frac{\lambda_{k+1}}{\lambda_j} \right\vert{}^{2m} \right)$$Il tasso di convergenza effettivo per l'autovalore $\lambda_j$ ($j \le k$) non è $\vert{}\lambda_{j+1}/\lambda_j\vert{}$ ma $\vert{}\lambda_{k+1}/\lambda_j\vert{}$: aumentando la dimensione del blocco $k$ oltre il numero di autovalori desiderati (ad esempio scegliendo $k = p + 4$ per calcolare $p$ autovalori, tecnica detta guard vectors), il rapporto $\vert{}\lambda_{k+1}/\lambda_p\vert{}$ diventa molto più piccolo di $\vert{}\lambda_{p+1}/\lambda_p\vert{}$, accelerando enormemente la convergenza.
+\end{itemize}
+
+\subsubsection{Locking (Deflazione) e Analisi dei Costi}
+
+\paragraph{Meccanismo di Locking}
+Poiché $\vert{}\lambda_1\vert{} \ge \vert{}\lambda_2\vert{} \ge \dots \ge \vert{}\lambda_k\vert{}$, le prime colonne di $V_m$ convergono molto prima delle ultime: per $j=1$ il fattore è $\vert{}\lambda_{k+1}/\lambda_1\vert{}$, mentre per $j=k$ è $\vert{}\lambda_{k+1}/\lambda_k\vert{}$.
+
+Quando per le prime $p$ colonne la norma del residuo soddisfa il criterio di arresto:
+$$\Vert{}A v_j^{(m)} - \theta_j^{(m)} v_j^{(m)}\Vert{}_2 \le \text{tol} \cdot \left(\Vert{}A\Vert{}_F + \vert{}\theta_j^{(m)}\vert{}\right), \qquad j = 1, \dots, p$$
+queste $p$ colonne vengono bloccate (locked):
+\begin{itemize}
+\item Nelle iterazioni successive si calcola $A v$ solo sulle restanti $k - p$ colonne attive.
+\item Durante la fattorizzazione QR, le $k - p$ colonne attive vengono ortogonalizzate contro le $p$ colonne bloccate (che restano invariate) e poi tra di loro.
+\end{itemize}
+Questo accorgimento riduce progressivamente il costo per iterazione man mano che gli autovalori esterni convergono.
+
+\paragraph{Complessità Computazionale}
+Per una matrice densa $n \times n$ e un blocco di dimensione $k$:\\
+\begin{tabular}{lll}
+Operazione per iterazione & Costo in flops & Note \\
+Prodotto $Z = A V$ & $2 n^2 k$ & Dominante quando $k \ll n$ \\
+Proiezione $H = V^T Z$ (Rayleigh-Ritz) & $2 n k^2$ & $n k^2$ se $A = A^T$ \\
+Autovalori del blocco ridotto $H$ ($k \times k$) & $O(k^3)$ & Trascurabile se $k \ll n$ \\
+Ortonormalizzazione QR di $Z$ & $2 n k^2$ & Modified Gram-Schmidt o Householder
+\end{tabular}
+Il costo complessivo per iterazione è $O(n^2 k + n k^2)$, estremamente vantaggioso rispetto al costo $O(n^3)$ di una decomposizione spettrale completa ogni volta che $k \ll n$. Inoltre, sostituendo $A$ con $(A - \sigma I)^{-1}$ tramite una singola fattorizzazione LU iniziale (tecnica Shift-and-Invert Subspace Iteration), lo stesso schema estrae i $k$ autovalori più vicini a un target $\sigma$ arbitrario con convergenza ultrarapida.
+
+
+
+
 
 
 \section{Matrici sparse}

@@ -1,0 +1,489 @@
+/*
+
+Ecco l'implementazione completa in ANSI C89 della Subspace Iteration con accelerazione di Rayleigh-Ritz, progettata per integrarsi direttamente in eigen_iterative.h (e in SLAP.h) senza dipendenze esterne.
+
+Come funziona l'implementazione
+1. Proiezione di Rayleigh-Ritz ($H = V^T A V$): proietta $A \in \mathbb{R}^{n \times n}$ sul sottospazio corrente $V \in \mathbb{R}^{n \times k}$ ottenendo la matrice ridotta $H \in \mathbb{R}^{k \times k}$.
+2. Decomposizione di Schur reale ($H Q_H = Q_H T$): risolve il piccolo problema $k \times k$ tramite rotazioni di Givens con shift di Wilkinson (zero allocazioni nei cicli) e ordina gli autovalori sulla diagonale di $T$ per modulo decrescente tramite scambi ortogonali $2 \times 2$.
+3. Rotazione della base e certificato di residuo: aggiorna $V \leftarrow V Q_H$ e $Z \leftarrow Z Q_H$, verificando la convergenza tramite il residuo esatto del sottospazio $\Vert{}A V - V H\Vert{}_F$.
+4. Recupero degli autovettori destri ($X = V S$):
+ * Se $A$ è simmetrica, $T$ è diagonale, $S = I_k$ e $X = V$ (autovettori ortonormali).
+ * Se $A$ è non simmetrica, risolve $T S = S \Theta$ per sostituzione all'indietro e calcola $X = V S$ normalizzando le colonne, restituendo gli autovettori destri effettivi pur mantenendo $V$ ortonormale durante tutte le iterazioni.
+5. Protezione per matrici singolari ($\lambda = 0$): se $Z = A V$ ha colonne nulle, l'ortonormalizzazione di Gram-Schmidt completa automaticamente la base ortonormale senza fallire.
+
+*/
+
+/*
+ * Funzione ausiliaria: rotazione di Givens (c, s) tale che
+ * [ c  s ] [ a ] = [ r ]
+ * [-s  c ] [ b ]   [ 0 ]
+ */
+static void slap_givens_(TYPE a, TYPE b, TYPE *c, TYPE *s)
+{
+    TYPE abs_a, abs_b, scale, r;
+
+    abs_a = SLAP_FABS(a);
+    abs_b = SLAP_FABS(b);
+
+    if (abs_b <= SLAP_ALMOST_ZERO) {
+        *c = (TYPE)1.0;
+        *s = (TYPE)0.0;
+        return;
+    }
+    if (abs_a <= SLAP_ALMOST_ZERO) {
+        *c = (TYPE)0.0;
+        *s = (b >= (TYPE)0.0) ? (TYPE)1.0 : (TYPE)-1.0;
+        return;
+    }
+
+    scale = (abs_a > abs_b) ? abs_a : abs_b;
+    r = scale * SLAP_SQRT((a / scale) * (a / scale) + (b / scale) * (b / scale));
+    *c = a / r;
+    *s = b / r;
+}
+
+/*
+ * Funzione ausiliaria: riduce H (k x k) in forma triangolare superiore di Schur T
+ * tramite QR con shift di Wilkinson e rotazioni di Givens: H_orig * QH = QH * T.
+ * Ordina gli autovalori sulla diagonale di T per modulo decrescente.
+ */
+static int slap_small_schur_(mat *H, mat *QH, TYPE tol)
+{
+    unsigned int k, m, iter, max_iter, j, i, col, row, num_rot, r_idx;
+    unsigned int *rot_j, *rot_i;
+    TYPE *rot_c, *rot_s;
+    TYPE a, b, c_val, d, delta, disc, sgn, mu, c, s, t1, t2, x, y, norm;
+    short swapped;
+
+    k = H->n_rows;
+
+    /* Inizializza QH = I_k */
+    for (row = 0; row < k; row++) {
+        for (col = 0; col < k; col++) {
+            QH->data[row * k + col] = (row == col) ? (TYPE)1.0 : (TYPE)0.0;
+        }
+    }
+
+    if (k <= 1) return 1;
+
+    max_iter = 200 * k;
+    rot_j = (unsigned int *)malloc((k * (k - 1) / 2) * sizeof(unsigned int));
+    rot_i = (unsigned int *)malloc((k * (k - 1) / 2) * sizeof(unsigned int));
+    rot_c = (TYPE *)malloc((k * (k - 1) / 2) * sizeof(TYPE));
+    rot_s = (TYPE *)malloc((k * (k - 1) / 2) * sizeof(TYPE));
+    if (!rot_j || !rot_i || !rot_c || !rot_s) {
+        free(rot_j); free(rot_i); free(rot_c); free(rot_s);
+        SLAP_SET_ERR(SLAP_ERR_MEM);
+        return 0;
+    }
+
+    m = k;
+    for (iter = 0; iter < max_iter && m > 1; iter++) {
+        /* Controllo deflazione sull'ultimo elemento sottodiagonale */
+        if (SLAP_FABS(H->data[(m - 1) * k + (m - 2)]) <=
+            tol * (SLAP_FABS(H->data[(m - 2) * k + (m - 2)]) +
+                   SLAP_FABS(H->data[(m - 1) * k + (m - 1)]))) {
+            H->data[(m - 1) * k + (m - 2)] = (TYPE)0.0;
+            m--;
+            continue;
+        }
+
+        /* Shift di Wilkinson sul blocco 2x2 in basso a destra */
+        a     = H->data[(m - 2) * k + (m - 2)];
+        b     = H->data[(m - 2) * k + (m - 1)];
+        c_val = H->data[(m - 1) * k + (m - 2)];
+        d     = H->data[(m - 1) * k + (m - 1)];
+
+        delta = (TYPE)0.5 * (a - d);
+        disc  = delta * delta + b * c_val;
+        if (disc >= (TYPE)0.0 && SLAP_FABS(b * c_val) > SLAP_ALMOST_ZERO) {
+            sgn = (delta >= (TYPE)0.0) ? (TYPE)1.0 : (TYPE)-1.0;
+            mu  = d - (b * c_val) / (delta + sgn * SLAP_SQRT(disc));
+        } else {
+            mu = d;
+        }
+
+        for (i = 0; i < m; i++) H->data[i * k + i] -= mu;
+
+        /* Fattorizzazione QR del blocco attivo m x m via rotazioni di Givens */
+        num_rot = 0;
+        for (j = 0; j < m - 1; j++) {
+            for (i = j + 1; i < m; i++) {
+                if (SLAP_FABS(H->data[i * k + j]) <= SLAP_ALMOST_ZERO) {
+                    H->data[i * k + j] = (TYPE)0.0;
+                    continue;
+                }
+                slap_givens_(H->data[j * k + j], H->data[i * k + j], &c, &s);
+
+                for (col = j; col < m; col++) {
+                    t1 = H->data[j * k + col];
+                    t2 = H->data[i * k + col];
+                    H->data[j * k + col] =  c * t1 + s * t2;
+                    H->data[i * k + col] = -s * t1 + c * t2;
+                }
+                H->data[i * k + j] = (TYPE)0.0;
+
+                rot_j[num_rot] = j;
+                rot_i[num_rot] = i;
+                rot_c[num_rot] = c;
+                rot_s[num_rot] = s;
+                num_rot++;
+            }
+        }
+
+        /* Moltiplicazione a destra: H = R * Q + mu * I e QH = QH * Q */
+        for (r_idx = 0; r_idx < num_rot; r_idx++) {
+            j = rot_j[r_idx];
+            i = rot_i[r_idx];
+            c = rot_c[r_idx];
+            s = rot_s[r_idx];
+
+            for (row = 0; row < m; row++) {
+                t1 = H->data[row * k + j];
+                t2 = H->data[row * k + i];
+                H->data[row * k + j] =  c * t1 + s * t2;
+                H->data[row * k + i] = -s * t1 + c * t2;
+            }
+            for (row = 0; row < k; row++) {
+                t1 = QH->data[row * k + j];
+                t2 = QH->data[row * k + i];
+                QH->data[row * k + j] =  c * t1 + s * t2;
+                QH->data[row * k + i] = -s * t1 + c * t2;
+            }
+        }
+
+        for (i = 0; i < m; i++) H->data[i * k + i] += mu;
+    }
+
+    free(rot_j); free(rot_i); free(rot_c); free(rot_s);
+
+    if (m > 1) {
+        SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+        return 0;
+    }
+
+    /* Azzera parte strettamente triangolare inferiore residua */
+    for (row = 1; row < k; row++) {
+        for (col = 0; col < row; col++) H->data[row * k + col] = (TYPE)0.0;
+    }
+
+    /* Ordinamento per modulo decrescente tramite scambi ortogonali 2x2 di Schur */
+    do {
+        swapped = 0;
+        for (j = 0; j < k - 1; j++) {
+            a = H->data[j * k + j];
+            d = H->data[(j + 1) * k + (j + 1)];
+            if (SLAP_FABS(d) > SLAP_FABS(a)) {
+                x = H->data[j * k + (j + 1)];
+                y = d - a;
+                norm = SLAP_SQRT(x * x + y * y);
+                if (norm > SLAP_ALMOST_ZERO) {
+                    c = x / norm;
+                    s = y / norm;
+                } else {
+                    c = (TYPE)0.0;
+                    s = (TYPE)1.0;
+                }
+
+                /* Aggiornamento a sinistra su righe j e j+1 */
+                for (col = j; col < k; col++) {
+                    t1 = H->data[j * k + col];
+                    t2 = H->data[(j + 1) * k + col];
+                    H->data[j * k + col]       =  c * t1 + s * t2;
+                    H->data[(j + 1) * k + col] = -s * t1 + c * t2;
+                }
+                /* Aggiornamento a destra su colonne j e j+1 */
+                for (row = 0; row <= j + 1; row++) {
+                    t1 = H->data[row * k + j];
+                    t2 = H->data[row * k + (j + 1)];
+                    H->data[row * k + j]       =  c * t1 + s * t2;
+                    H->data[row * k + (j + 1)] = -s * t1 + c * t2;
+                }
+                H->data[(j + 1) * k + j] = (TYPE)0.0;
+
+                for (row = 0; row < k; row++) {
+                    t1 = QH->data[row * k + j];
+                    t2 = QH->data[row * k + (j + 1)];
+                    QH->data[row * k + j]       =  c * t1 + s * t2;
+                    QH->data[row * k + (j + 1)] = -s * t1 + c * t2;
+                }
+                swapped = 1;
+            }
+        }
+    } while (swapped);
+
+    return 1;
+}
+
+/*
+ * Funzione ausiliaria: ortonormalizza le colonne di Z (n x k) in V (n x k)
+ * tramite Modified Gram-Schmidt, completando eventuali colonne nulle (es. lambda = 0).
+ */
+static void slap_subspace_orth_(const mat *Z, mat *V)
+{
+    unsigned int n, k, i, j, p, c, pass;
+    TYPE norm_sq, norm, dot, val;
+
+    n = Z->n_rows;
+    k = Z->n_cols;
+
+    for (j = 0; j < k; j++) {
+        for (i = 0; i < n; i++) V->data[i * k + j] = Z->data[i * k + j];
+
+        /* Doppia ortogonalizzazione rispetto alle colonne precedenti */
+        for (pass = 0; pass < 2; pass++) {
+            for (p = 0; p < j; p++) {
+                dot = (TYPE)0.0;
+                for (i = 0; i < n; i++) {
+                    dot += V->data[i * k + p] * V->data[i * k + j];
+                }
+                for (i = 0; i < n; i++) {
+                    V->data[i * k + j] -= dot * V->data[i * k + p];
+                }
+            }
+        }
+
+        norm_sq = (TYPE)0.0;
+        for (i = 0; i < n; i++) {
+            val = V->data[i * k + j];
+            norm_sq += val * val;
+        }
+        norm = SLAP_SQRT(norm_sq);
+
+        if (norm > SLAP_MIN_COEF) {
+            for (i = 0; i < n; i++) V->data[i * k + j] /= norm;
+        } else {
+            /* Completamento ortogonale se Z ha rango < k */
+            for (c = 0; c < n; c++) {
+                for (i = 0; i < n; i++) {
+                    V->data[i * k + j] = (i == c) ? (TYPE)1.0 : (TYPE)0.0;
+                }
+                for (pass = 0; pass < 2; pass++) {
+                    for (p = 0; p < j; p++) {
+                        dot = (TYPE)0.0;
+                        for (i = 0; i < n; i++) {
+                            dot += V->data[i * k + p] * V->data[i * k + j];
+                        }
+                        for (i = 0; i < n; i++) {
+                            V->data[i * k + j] -= dot * V->data[i * k + p];
+                        }
+                    }
+                }
+                norm_sq = (TYPE)0.0;
+                for (i = 0; i < n; i++) {
+                    val = V->data[i * k + j];
+                    norm_sq += val * val;
+                }
+                norm = SLAP_SQRT(norm_sq);
+                if (norm > (TYPE)0.1) {
+                    for (i = 0; i < n; i++) V->data[i * k + j] /= norm;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/*
+ * Calcola i 'k' autovalori reali dominanti (in modulo) e i relativi autovettori
+ * tramite Subspace Iteration con accelerazione di Rayleigh-Ritz.
+ *
+ * Parametri:
+ *   A             : matrice quadrata n x n
+ *   k             : numero di autovalori/autovettori richiesti (1 <= k <= n)
+ *   eigenvecs_out : se != NULL, riceve una matrice n x k con gli autovettori normalizzati
+ *   tolerance     : tolleranza relativa sul residuo (se <= 0 usa SLAP_MIN_COEF)
+ *   max_iter      : numero massimo di iterazioni (se 0 usa 1000)
+ *
+ * Restituisce:
+ *   Vettore colonna k x 1 con gli autovalori ordinati per modulo decrescente,
+ *   oppure NULL in caso di errore (controllare slap_errno).
+ */
+mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out,
+                         TYPE tolerance, unsigned int max_iter)
+{
+    unsigned int n, i, j, p, q, iter;
+    mat *V, *Z, *H, *QH, *S, *X, *eigvals;
+    TYPE *row_buf;
+    TYPE tol, sum, vh_ij, diff, res_sq, z_sq, denom, norm_sq, norm;
+    short converged = 0;
+
+    if (!A) { SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+    if (A->n_rows != A->n_cols) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+
+    n = A->n_rows;
+    if (k == 0 || k > n) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+
+    tol = (tolerance > (TYPE)0.0) ? tolerance : SLAP_MIN_COEF;
+    if (max_iter == 0) max_iter = 1000;
+
+    V       = mat_new(n, k);
+    Z       = mat_new(n, k);
+    H       = mat_new(k, k);
+    QH      = mat_new(k, k);
+    eigvals = mat_new(k, 1);
+    row_buf = (TYPE *)malloc(k * sizeof(TYPE));
+
+    if (!V || !Z || !H || !QH || !eigvals || !row_buf) {
+        mat_free(V); mat_free(Z); mat_free(H); mat_free(QH);
+        mat_free(eigvals); free(row_buf);
+        SLAP_SET_ERR(SLAP_ERR_MEM);
+        return NULL;
+    }
+
+    /* Inizializzazione non banale della base del sottospazio e ortonormalizzazione */
+    for (i = 0; i < n; i++) {
+        for (j = 0; j < k; j++) {
+            Z->data[i * k + j] = (i == j) ? (TYPE)1.0
+                                          : (TYPE)0.05 / (TYPE)(i + j + 1);
+        }
+    }
+    slap_subspace_orth_(Z, V);
+
+    for (iter = 0; iter < max_iter; iter++) {
+        /* 1. Z = A * V (n x k) */
+        for (i = 0; i < n; i++) {
+            for (j = 0; j < k; j++) Z->data[i * k + j] = (TYPE)0.0;
+            for (p = 0; p < n; p++) {
+                sum = A->data[i * n + p];
+                if (SLAP_FABS(sum) < SLAP_ALMOST_ZERO) continue;
+                for (j = 0; j < k; j++) {
+                    Z->data[i * k + j] += sum * V->data[p * k + j];
+                }
+            }
+        }
+
+        /* 2. Proiezione di Rayleigh-Ritz: H = V^T * Z (k x k) */
+        for (p = 0; p < k * k; p++) H->data[p] = (TYPE)0.0;
+        for (i = 0; i < n; i++) {
+            for (p = 0; p < k; p++) {
+                sum = V->data[i * k + p];
+                for (q = 0; q < k; q++) {
+                    H->data[p * k + q] += sum * Z->data[i * k + q];
+                }
+            }
+        }
+
+        /* 3. Calcolo norma di Frobenius del residuo R = Z - V * H */
+        res_sq = (TYPE)0.0;
+        z_sq   = (TYPE)0.0;
+        for (i = 0; i < n; i++) {
+            for (j = 0; j < k; j++) {
+                vh_ij = (TYPE)0.0;
+                for (p = 0; p < k; p++) {
+                    vh_ij += V->data[i * k + p] * H->data[p * k + j];
+                }
+                diff = Z->data[i * k + j] - vh_ij;
+                res_sq += diff * diff;
+                z_sq   += Z->data[i * k + j] * Z->data[i * k + j];
+            }
+        }
+
+        /* 4. Forma di Schur reale ridotta: H * QH = QH * T (T sovrascrive H) */
+        if (!slap_small_schur_(H, QH, tol * (TYPE)0.01)) {
+            mat_free(V); mat_free(Z); mat_free(H); mat_free(QH);
+            mat_free(eigvals); free(row_buf);
+            return NULL;
+        }
+
+        /* 5. Rotazione di Ritz della base di Schur: V <- V * QH e Z <- Z * QH */
+        for (i = 0; i < n; i++) {
+            for (j = 0; j < k; j++) {
+                sum = (TYPE)0.0;
+                for (p = 0; p < k; p++) {
+                    sum += V->data[i * k + p] * QH->data[p * k + j];
+                }
+                row_buf[j] = sum;
+            }
+            for (j = 0; j < k; j++) V->data[i * k + j] = row_buf[j];
+
+            for (j = 0; j < k; j++) {
+                sum = (TYPE)0.0;
+                for (p = 0; p < k; p++) {
+                    sum += Z->data[i * k + p] * QH->data[p * k + j];
+                }
+                row_buf[j] = sum;
+            }
+            for (j = 0; j < k; j++) Z->data[i * k + j] = row_buf[j];
+        }
+
+        for (j = 0; j < k; j++) eigvals->data[j] = H->data[j * k + j];
+
+        /* 6. Test di convergenza sul residuo relativo del sottospazio */
+        if (iter > 0 &&
+            SLAP_SQRT(res_sq) <= tol * (SLAP_SQRT(z_sq) + SLAP_SQRT((TYPE)k))) {
+            converged = 1;
+            break;
+        }
+
+        /* 7. Ortonormalizzazione del passo potenza Z -> V */
+        slap_subspace_orth_(Z, V);
+    }
+
+    /* 8. Recupero degli autovettori destri X = V * S (dove T * S = S * Theta) */
+    if (eigenvecs_out) {
+        S = mat_eye(k);
+        X = mat_new(n, k);
+        if (!S || !X) {
+            mat_free(S); mat_free(X);
+            mat_free(V); mat_free(Z); mat_free(H); mat_free(QH);
+            mat_free(eigvals); free(row_buf);
+            SLAP_SET_ERR(SLAP_ERR_MEM);
+            return NULL;
+        }
+
+        /* Sostituzione all'indietro sulla matrice triangolare superiore T (= H) */
+        for (j = 1; j < k; j++) {
+            for (i = j; i-- > 0; ) {
+                sum = (TYPE)0.0;
+                for (p = i + 1; p <= j; p++) {
+                    sum += H->data[i * k + p] * S->data[p * k + j];
+                }
+                denom = H->data[i * k + i] - H->data[j * k + j];
+                if (SLAP_FABS(denom) > SLAP_MIN_COEF) {
+                    S->data[i * k + j] = -sum / denom;
+                } else {
+                    S->data[i * k + j] = (TYPE)0.0;
+                }
+            }
+        }
+
+        /* X = V * S */
+        for (i = 0; i < n; i++) {
+            for (j = 0; j < k; j++) {
+                sum = (TYPE)0.0;
+                for (p = 0; p <= j; p++) {
+                    sum += V->data[i * k + p] * S->data[p * k + j];
+                }
+                X->data[i * k + j] = sum;
+            }
+        }
+
+        /* Normalizzazione delle colonne di X */
+        for (j = 0; j < k; j++) {
+            norm_sq = (TYPE)0.0;
+            for (i = 0; i < n; i++) {
+                sum = X->data[i * k + j];
+                norm_sq += sum * sum;
+            }
+            norm = SLAP_SQRT(norm_sq);
+            if (norm > SLAP_ALMOST_ZERO) {
+                for (i = 0; i < n; i++) X->data[i * k + j] /= norm;
+            }
+        }
+
+        mat_free(S);
+        *eigenvecs_out = X;
+    }
+
+    mat_free(V);
+    mat_free(Z);
+    mat_free(H);
+    mat_free(QH);
+    free(row_buf);
+
+    if (!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+    else SLAP_SET_ERR(SLAP_OK);
+
+    return eigvals;
+}
