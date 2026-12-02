@@ -1,8 +1,10 @@
 /*
 
+gcc -O3 -march=native -I../../ bench_compare.c -lm -o bench.exe
+
+Per i confronti:
 gcc -O3 -march=native -I./v0.3 bench_compare.c -lm -o bench_v1.exe
 gcc -O3 -march=native -I./v0.4 bench_compare.c -lm -o bench_v2.exe
-
 bench_v1.exe SLAP_v0.3-beta compare_slap.csv
 bench_v2.exe SLAP_v0.4-beta compare_slap.csv --append
 

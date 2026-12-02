@@ -114,7 +114,8 @@ def plot_results(df):
 
 
 if __name__ == "__main__":
-    df_slap = pd.read_csv("results_slap.csv")
+    # df_slap = pd.read_csv("results_slap.csv")
+    df_slap = pd.read_csv("compare_slap.csv")
     sizes = sorted(df_slap["n"].unique().tolist())
 
     df_py = run_python_benchmarks(sizes)
