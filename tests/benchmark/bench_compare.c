@@ -11,7 +11,7 @@ bench_v2.exe SLAP_v0.4-beta compare_slap.csv --append
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
-#include "../../include/SLAP.h"
+#include "SLAP.h"
 
 /* Timer ad alta risoluzione portabile */
 #ifdef _WIN32

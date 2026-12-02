@@ -755,6 +755,40 @@ mat *solvefwd_lu(const mat *L, const mat *b)
 	return x;
 }
 
+
+mat *mat_solve_lup(const mat_lup *lu, const mat *b)
+{
+	// dovrebbe sostituire la funzione solve_lu e funzioni ausiliarie
+	mat *pb, *y, *x;
+	unsigned int n, i, j;
+	TYPE sum;
+	
+	n = lu->U->n_rows;
+	
+	pb = mat_mul(lu->P, b);
+	y = mat_new(n, 1);
+	x = mat_new(n, 1);
+	if(!pb || !y || !x){ mat_free(pb); mat_free(y); mat_free(x); return NULL; }
+	
+	/* Forward substitution: L * y = P * b (L has unit diagonal) */
+	for(i=0; i<n; i++){
+		sum = pb->data[i];
+		for(j=0; j<i; j++) sum -= lu->L->data[i*n+j] * y->data[j];
+		y->data[i] = sum;
+	}
+	
+	/* Backward substitution: U * x = y */
+	for(i=n; i-->0; ) {
+		sum = y->data[i];
+		for(j=i+1; j<n; j++) sum -= lu->U->data[i*n+j] * x->data[j];
+		x->data[i] = sum / lu->U->data[i*n+i];
+    }
+    
+	mat_free(pb);
+	mat_free(y);
+	return x;
+}
+
 // Back substition algorithm
 // Solves the linear system U *x = b
 //
