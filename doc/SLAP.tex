@@ -1948,6 +1948,7 @@ Laguerre iteration & real symmetric tridiagonal & any eigenvalue & & cubic & met
 QR algorithm & Hassenberg & all eigenvalues and all eigenpairs & $O(n^2)$ e $6n^3+O(n^2)$ & cubic & applica l'iterazione successiva a $\mathbf{R}\mathbf{Q}$ \\
 
 \end{tabular}
+  
 
 \subsection{QR algorithm}
 
@@ -2300,6 +2301,15 @@ Ortonormalizzazione QR di $Z$ & $2 n k^2$ & Modified Gram-Schmidt o Householder
 Il costo complessivo per iterazione è $O(n^2 k + n k^2)$, estremamente vantaggioso rispetto al costo $O(n^3)$ di una decomposizione spettrale completa ogni volta che $k \ll n$. Inoltre, sostituendo $A$ con $(A - \sigma I)^{-1}$ tramite una singola fattorizzazione LU iniziale (tecnica Shift-and-Invert Subspace Iteration), lo stesso schema estrae i $k$ autovalori più vicini a un target $\sigma$ arbitrario con convergenza ultrarapida.
 
 
+\subsection{Lancsoz}
+
+Il migliore per l'architettura di SLAP: Algoritmo di Lanczos (matsp_eigen_lanczos)In sparse.h hai già costruito l'infrastruttura CSR (matsp, matsp_mul_vec, matsp_conjgrad, matsp_gauss_seidel), ma manca un solutore agli autovalori sparso. Su sistemi con poca memoria — come il target MS-DOS a 16 bit con limite di 64 KB per segmento gestito in defs.h — convertire una matrice sparsa $300 \times 300$ in densa richiede ~720 KB ed è impossibile.
+
+Come funziona: a partire da un vettore iniziale $v_1$, costruisce una base ortonormale $V_m \in \mathbb{R}^{n \times m}$ ($m \ll n$, ad esempio $m = 20$) dello spazio di Krylov $\mathcal{K}_m(A, v_1)$ usando solo prodotti matrice-vettore sparsi ($O(\text{nnz})$).
+
+Riduzione: proietta $A$ in una piccola matrice tridiagonale simmetrica $T_m = V_m^T A V_m$ di dimensione $m \times m$. Gli autovalori estremi di $T_m$ (valori di Ritz) convergono rapidissimamente agli autovalori estremi ($\lambda_{\max}$ e $\lambda_{\min}$) di $A$, e puoi calcolarli con lo stesso nucleo QR di Givens già scritto per eigen_subspace_iter.
+
+Accorgimento fondamentale: in aritmetica finita i vettori di Lanczos perdono ortogonalità non appena un autovalore converge; basta aggiungere la ri-ortogonalizzazione completa contro i vettori precedenti (costo $O(n m^2)$, trascurabile per $m \le 30$) per renderlo numericamente blindato.
 
 
 
