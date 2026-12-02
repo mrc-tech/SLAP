@@ -1232,6 +1232,73 @@ Nota la SVD, la pseudoinversa $A^+ \in \mathbb{R}^{n \times m}$ è immediata:$$A
 
 \subsection{Principal component analysis (PCA)}
 
+La tua libreria SLAP.h include già una Thin SVD basata sull'algoritmo di Jacobi a un lato (mat\_svd\_solve) con valori singolari ordinati in modo decrescente e basi ortonormali complete. Questa è la base numerica ideale per implementare la Principal Component Analysis (PCA) in modo accurato, stabile e perfettamente integrato con lo stile C89 della libreria.
+
+\subsubsection{Base teorica della Principal Component Analysis (PCA)}
+La PCA è una tecnica di trasformazione ortogonale lineare che proietta un insieme di dati multivariati in un nuovo sistema di coordinate (le componenti principali), scelto in modo tale che:
+\begin{itemize}
+\item la prima coordinata catturi la massima varianza possibile dei dati;
+\item ogni coordinata successiva catturi la massima varianza residua con il vincolo di essere ortogonale a tutte le precedenti.
+\end{itemize}
+
+\paragraph{Matrice dei dati, centratura e standardizzazione}
+Sia $X \in \mathbb{R}^{N \times p}$ la matrice dei dati, dove ciascuna delle $N$ righe rappresenta un'osservazione (campione) $\mathbf{x}_i^T \in \mathbb{R}^p$ e ciascuna delle $p$ colonne rappresenta una variabile (feature).
+\begin{enumerate}
+\item Centratura (obbligatoria): si calcola il vettore delle medie di colonna $\boldsymbol{\mu} \in \mathbb{R}^p$:$$\mu_j = \frac{1}{N} \sum_{i=1}^{N} X_{i,j}$$e si costruisce la matrice centrata $X_c$ sottraendo $\mu_j$ a ogni colonna: $(X_c)_{i,j} = X_{i,j} - \mu_j$. Senza centratura, la prima componente punterebbe verso la media dei dati anziché lungo la direzione di massima dispersione.
+\item Standardizzazione (opzionale ma cruciale): se le variabili hanno unità di misura o scale molto diverse (es. età in anni e reddito in euro), quelle con scala numericamente più ampia domineranno la varianza. Dividendo ogni colonna centrata per la propria deviazione standard campionaria$$s_j = \sqrt{\frac{1}{N-1}\sum_{i=1}^{N} (X_{i,j} - \mu_j)^2}$$si ottiene la matrice standardizzata $X_z$, con media $0$ e varianza $1$ per colonna:
+\begin{itemize}
+\item PCA su $X_c$ $\iff$ decomposizione della matrice di covarianza;
+\item PCA su $X_z$ $\iff$ decomposizione della matrice di correlazione.
+\end{itemize}
+\end{enumerate}
+
+\paragraph{Formulazione tramite massimizzazione della varianza}
+Indichiamo con $\tilde{X} \in \mathbb{R}^{N \times p}$ la matrice centrata (o standardizzata). La matrice di covarianza campionaria è:$$C = \frac{1}{N-1}\tilde{X}^T \tilde{X} \in \mathbb{R}^{p \times p}$$Vogliamo trovare un versore $\mathbf{v}_1 \in \mathbb{R}^p$ (con $\Vert{}\mathbf{v}_1\Vert{}_2 = 1$) tale che la proiezione dei dati su di esso, $\mathbf{z}_1 = \tilde{X}\mathbf{v}_1$, abbia varianza massima:$$\max_{\mathbf{v}_1 \in \mathbb{R}^p} \;\; \text{Var}(\tilde{X}\mathbf{v}_1) = \frac{1}{N-1} \mathbf{v}_1^T \tilde{X}^T \tilde{X} \mathbf{v}_1 = \mathbf{v}_1^T C \mathbf{v}_1 \qquad \text{soggetto a} \quad \mathbf{v}_1^T \mathbf{v}_1 = 1$$Costruendo la Lagrangiana $\mathcal{L}(\mathbf{v}_1, \lambda_1) = \mathbf{v}_1^T C \mathbf{v}_1 - \lambda_1(\mathbf{v}_1^T \mathbf{v}_1 - 1)$ e imponendo $\nabla_{\mathbf{v}_1}\mathcal{L} = \mathbf{0}$, si ottiene l'equazione agli autovalori:$$C\mathbf{v}_1 = \lambda_1 \mathbf{v}_1$$Moltiplicando a sinistra per $\mathbf{v}_1^T$ si vede che $\mathbf{v}_1^T C \mathbf{v}_1 = \lambda_1$: la varianza lungo la direzione $\mathbf{v}_1$ è esattamente l'autovalore $\lambda_1$. Quindi la prima componente principale è l'autovettore associato all'autovalore più grande $\lambda_1$.Iterando la ricerca con il vincolo di ortogonalità $\mathbf{v}_k^T \mathbf{v}_j = 0$ per $j < k$, si ottengono tutti gli autovettori ordinati per autovalore decrescente:$$\lambda_1 \ge \lambda_2 \ge \dots \ge \lambda_p \ge 0$$Poiché $C$ è simmetrica e semidefinita positiva ($\mathbf{w}^T C \mathbf{w} = \frac{1}{N-1}\Vert{}\tilde{X}\mathbf{w}\Vert{}_2^2 \ge 0$), il teorema spettrale garantisce che:
+\begin{itemize}
+\item tutti gli autovalori $\lambda_j$ sono reali e non negativi;
+\item esiste una base ortonormale completa di autovettori $V = [\mathbf{v}_1, \dots, \mathbf{v}_p]$ tale che $V^T V = V V^T = I_p$ e $C = V \Lambda V^T$.
+\end{itemize}
+
+\paragraph{Formulazione equivalente: errore minimo di ricostruzione}
+La PCA risolve simultaneamente un secondo problema: trovare il sottospazio di dimensione $r < p$ che minimizza l'errore quadratico medio di ricostruzione (in norma di Frobenius):$$\min_{V_r \in \mathbb{R}^{p \times r}, \; V_r^T V_r = I_r} \;\; \left\Vert{}\tilde{X} - (\tilde{X} V_r) V_r^T\right\Vert{}_F^2$$Per il teorema di Eckart-Young-Mirsky, la soluzione ottima è data esattamente dalle prime $r$ colonne di $V$, e l'errore residuo di ricostruzione è uguale alla somma delle varianze scartate:$$\frac{1}{N-1}\left\Vert{}\tilde{X} - \tilde{X} V_r V_r^T\right\Vert{}_F^2 = \sum_{j=r+1}^{p} \lambda_j$$
+
+\paragraph{Perché calcolare la PCA tramite SVD (invece di formare $C$)}
+Sia la Thin SVD di $\tilde{X}$ (con $k = \min(N, p)$):$$\tilde{X} = U \Sigma V^T$$dove $U \in \mathbb{R}^{N \times k}$ e $V \in \mathbb{R}^{p \times k}$ hanno colonne ortonormali, e $\Sigma = \text{diag}(\sigma_1, \dots, \sigma_k)$ contiene i valori singolari in ordine decrescente.Sostituendo nella matrice di covarianza:$$C = \frac{1}{N-1}\tilde{X}^T \tilde{X} = \frac{1}{N-1} V \Sigma U^T U \Sigma V^T = V \left(\frac{\Sigma^2}{N-1}\right) V^T$$
+Dal confronto diretto con la decomposizione spettrale $C = V \Lambda V^T$ emergono tre identità fondamentali:
+\begin{enumerate}
+\item Assi principali (loadings): coincidono esattamente con le colonne di $V$.
+\item Varianze spiegate (autovalori):$$\lambda_j = \frac{\sigma_j^2}{N - 1}, \qquad j = 1, \dots, k$$
+\item Coordinate proiettate (scores): per i dati di training, $Z = \tilde{X} V_r = U_r \Sigma_r$; per nuovi dati $X_{\text{new}}$, $Z_{\text{new}} = \tilde{X}_{\text{new}} V_r$.
+\end{enumerate}
+
+Vantaggi numerici della SVD rispetto al calcolo esplicito di $C = \frac{1}{N-1}\tilde{X}^T\tilde{X}$:
+\begin{itemize}
+\item Condizionamento: formare $\tilde{X}^T \tilde{X}$ eleva al quadrato il numero di condizionamento ($\kappa(\tilde{X}^T\tilde{X}) = \kappa(\tilde{X})^2$). In precisione double ($\varepsilon \approx 2.2 \times 10^{-16}$), valori singolari dell'ordine di $10^{-9}\sigma_1$ vengono completamente distrutti dall'arrotondamento in $C$, ma preservati dalla SVD.
+\item Complessità quando $p \gg N$: se hai 50 osservazioni e 500 feature, $C$ sarebbe una matrice $500 \times 500$, mentre la Thin SVD lavora solo su $k = \min(N, p) = 50$ componenti (inoltre mat\_svd\_solve in SLAP.h gestisce già il caso $N < p$ lavorando sulla trasposta).
+\end{itemize}
+
+\paragraph{Varianza spiegata, scelta di $r$ e limiti pratici}
+\begin{itemize}
+\item Frazione di varianza spiegata (Explained Variance Ratio):$$\text{EVR}_j = \frac{\lambda_j}{\sum_{i=1}^{k} \lambda_i} = \frac{\sigma_j^2}{\sum_{i=1}^{k} \sigma_i^2}$$Per scegliere il numero ridotto di dimensioni $r$, il criterio più diffuso è fissare una soglia cumulata (es. $\sum_{j=1}^{r} \text{EVR}_j \ge 0.95$, ovvero 95\% dell'informazione).
+\item Ambiguità di segno: se $\mathbf{v}_j$ è un autovettore unitario, lo è anche $-\mathbf{v}_j$. Per rendere i risultati riproducibili tra diverse implementazioni o piattaforme, si applica una convenzione deterministica (nota come sign flip): il segno di ogni colonna $\mathbf{v}_j$ viene invertito se il suo elemento di valore assoluto massimo è negativo.
+\item Ricostruzione (Inverse Transform): dato $Z \in \mathbb{R}^{M \times r}$, la ricostruzione approssimata nello spazio originale è:$$\hat{X}_{i,j} = \mu_j + s_j \cdot \sum_{c=1}^{r} Z_{i,c} V_{j,c}$$
+\item Limiti da tenere presenti:
+\begin{itemize}
+\item cattura solo relazioni lineari (strutture curve o non lineari richiedono Kernel PCA o tecniche manifold);
+\item massimizzare la varianza non garantisce la migliore separazione tra classi (per compiti supervisionati esiste la LDA);
+\item è sensibile agli outlier, poiché la varianza pesa gli scarti al quadrato.
+\end{itemize}
+\end{itemize}
+
+
+
+Varianza con $N < p$: quando il numero di campioni è inferiore alle feature ($N < p$), la matrice centrata ha rango al massimo $N - 1$ (per via del vincolo $\sum_i (X_c)_{i,j} = 0$). Di conseguenza l'ultimo valore singolare $\sigma_N$ sarà numericamente nullo ($\approx 0$) e mat\_pca\_fit lo gestisce senza anomalie producendo explained\_variance = 0.
+
+\textcolor{red}{Se vuoi estendere ulteriormente il modulo, puoi valutare l'aggiunta di una variante whitening (che divide gli scores per $\sqrt{\lambda_j}$ così che abbiano covarianza identità) oppure una funzione per esportare direttamente i loadings pesati ($\mathbf{v}_j \sqrt{\lambda_j}$): quale caso d'uso hai in mente per la tua libreria?}
+
+
+
+
 \subsection{Non-negative factorization}
 
 

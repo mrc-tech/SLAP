@@ -162,7 +162,7 @@ void main()
 	- [x] Cholesky factorization
 	- [x] Singular Value Decomposition (SVD)
 		- [x] Rango numerico tramite SVD
-	- [ ] Principal Component Analysis (PCA)
+	- [x] Principal Component Analysis (PCA)
 	- [ ] ...
 - [ ] **SOLVER**
 	- [ ] controllare la stabilità (e la velocità)

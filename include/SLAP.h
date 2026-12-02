@@ -7,6 +7,9 @@
 #include <stdio.h>	// for error messages
 #include <math.h>
 
+/*****************************/
+#define SLAP_VERSION "0.4-beta"
+/*****************************/
 
 // INITIAL DEFs:
 #include "core/defs.h"
@@ -22,6 +25,7 @@
 #include "solvers/Cholesky.h" // Cholesky decomposition
 #include "solvers/conjgrad.h" // conjugate gradient
 #include "solvers/SVD.h" // Singular Value Decomposition
+#include "solvers/PCA.h" // Principal Component Analysis
 
 // OPERATIONS:
 #include "fun/FUN.h" // additional functions (det, inv, etc.)
