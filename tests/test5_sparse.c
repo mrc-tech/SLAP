@@ -17,10 +17,10 @@ int main()
 		if(i<3) matsp_set(A, i, i+1, -1.0);
 	}
 	
-	printf("matsp_conjgrad     : ");
+	printf("matsp_conjgrad      : ");
 	x = matsp_conjgrad(A, b, 0.0, 0); // risolve con il metodo del gradiente coniugato
 	if(mat_equal(x,soluzione,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("matsp_gauss_seidel : ");
+	printf("matsp_gauss_seidel  : ");
 	x = matsp_gauss_seidel(A, b, 0.0, 0); // risolve con il metodo di Gauss-Sidel
 	if(mat_equal(mat_ref(mat_eye(3)),mat_eye(3),1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
@@ -29,6 +29,28 @@ int main()
 	// il metodo che aggiunge gli elementi dovrebbe testare anche se si immettono
 	// piu' dati rispetto alla capacita' cap
 	
+	printf("matsp_eigen_lanczos : ");
+	matsp *A_sp = matsp_new(10, 10, 30);
+	mat *eigvals = NULL;
+	mat *eigvecs = NULL;
+	for(i=0; i<10; i++){ /* Esempio: Laplaciano 1D tridiagonale (simmetrico definito positivo) */
+	    matsp_set(A_sp, i, i, 2.0);
+	    if (i > 0) matsp_set(A_sp, i, i - 1, -1.0); // diagonale inferiore pari a -1
+	    if (i < 9) matsp_set(A_sp, i, i + 1, -1.0); // diagonale superiore (i+1<9)
+	}
+	eigvals = matsp_eigen_lanczos(A_sp, 4, 30, &eigvecs, 1e-10); // calcola 4 autovalori e autovettori
+//	printf("%lf\n", mat_get(eigvals,0,0)); // primo autovalore numerico
+//	printf("%lf\n", 2 - 2*cos(10*PI/(10+1))); // primo autovalore analitico
+	if(fabs(mat_get(eigvals,0,0) - (2-2*cos(10*PI/(10+1))))<1.0e-10) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("                    : ");
+	x = mat_getcol(eigvecs, 0); // ultimo autovettore
+	b = mat_new(10, 1); // autovettore analitico
+	for(i=0; i<10; i++) mat_set(b, i,0, sin((i+1.0)*10.0*PI/(10.0+1.0))); // ultimo (decimo) autovettore analitico
+	mat_scale_r(b, 1.0/mat_l2norm(b)); // normalizza il vettore (perche' Lancsoz predice il VERSORE)
+	mat_scale_r(b, -1.0); // ho notato che inverte il segno (tanto e' uguale per gli autovettori)
+	if(mat_equal(x,b,1e-10)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+//	mat_print(x); printf("\n"); mat_print(b);
+//	mat_print(eigvecs);
 	
 	mat_free(x);
 	mat_free(b);

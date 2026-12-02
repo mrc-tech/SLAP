@@ -40,6 +40,7 @@
 
 // SPARSE:
 #include "sparse/sparse.h" // matrici sparse in formato CSR
+#include "sparse/eigen_Lancsoz.h"
 
 
 // UTILITIES:

@@ -258,6 +258,7 @@ mat* matsp_to_mat(const matsp *s)
  */
 void matsp_print_COO(const matsp *s)
 {
+	// CHIAMARE QUESTA FUNZIONE matsp_print?????????? (ovviamente COO, che e; piu' leggibile)
 	unsigned int r, k;
 
 	if(!s){ printf("NULL\n"); return; }

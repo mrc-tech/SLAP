@@ -2303,13 +2303,71 @@ Il costo complessivo per iterazione è $O(n^2 k + n k^2)$, estremamente vantaggi
 
 \subsection{Lancsoz}
 
-Il migliore per l'architettura di SLAP: Algoritmo di Lanczos (matsp_eigen_lanczos)In sparse.h hai già costruito l'infrastruttura CSR (matsp, matsp_mul_vec, matsp_conjgrad, matsp_gauss_seidel), ma manca un solutore agli autovalori sparso. Su sistemi con poca memoria — come il target MS-DOS a 16 bit con limite di 64 KB per segmento gestito in defs.h — convertire una matrice sparsa $300 \times 300$ in densa richiede ~720 KB ed è impossibile.
+Il migliore per l'architettura di SLAP: Algoritmo di Lanczos (matsp\_eigen\_lanczos) In sparse.h hai già costruito l'infrastruttura CSR (matsp, matsp\_mul\_vec, matsp\_conjgrad, matsp\_gauss\_seidel), ma manca un solutore agli autovalori sparso. Su sistemi con poca memoria — come il target MS-DOS a 16 bit con limite di 64 KB per segmento gestito in defs.h — convertire una matrice sparsa $300 \times 300$ in densa richiede ~720 KB ed è impossibile.
 
 Come funziona: a partire da un vettore iniziale $v_1$, costruisce una base ortonormale $V_m \in \mathbb{R}^{n \times m}$ ($m \ll n$, ad esempio $m = 20$) dello spazio di Krylov $\mathcal{K}_m(A, v_1)$ usando solo prodotti matrice-vettore sparsi ($O(\text{nnz})$).
 
-Riduzione: proietta $A$ in una piccola matrice tridiagonale simmetrica $T_m = V_m^T A V_m$ di dimensione $m \times m$. Gli autovalori estremi di $T_m$ (valori di Ritz) convergono rapidissimamente agli autovalori estremi ($\lambda_{\max}$ e $\lambda_{\min}$) di $A$, e puoi calcolarli con lo stesso nucleo QR di Givens già scritto per eigen_subspace_iter.
+Riduzione: proietta $A$ in una piccola matrice tridiagonale simmetrica $T_m = V_m^T A V_m$ di dimensione $m \times m$. Gli autovalori estremi di $T_m$ (valori di Ritz) convergono rapidissimamente agli autovalori estremi ($\lambda_{\max}$ e $\lambda_{\min}$) di $A$, e puoi calcolarli con lo stesso nucleo QR di Givens già scritto per eigen\_subspace\_iter.
 
 Accorgimento fondamentale: in aritmetica finita i vettori di Lanczos perdono ortogonalità non appena un autovalore converge; basta aggiungere la ri-ortogonalizzazione completa contro i vettori precedenti (costo $O(n m^2)$, trascurabile per $m \le 30$) per renderlo numericamente blindato.
+
+\dotfill
+
+\subsubsection{Teoria dell'Algoritmo di Lanczos}
+
+L'algoritmo di Lanczos è un metodo iterativo di proiezione progettato per calcolare gli autovalori estremi (e i corrispondenti autovettori) di una matrice simmetrica $A \in \mathbb{R}^{n \times n}$ ($A = A^T$) grande e sparsa, utilizzando esclusivamente prodotti matrice-vettore $u \mapsto A u$.
+
+\paragraph{Sottospazi di Krylov e Proiezione di Rayleigh-Ritz}
+Dato un vettore iniziale normalizzato $v_0 \in \mathbb{R}^n$ ($\Vert{}v_0\Vert{}_2 = 1$), lo spazio di Krylov di ordine $m$ generato da $A$ e $v_0$ è definito come:
+$$\mathcal{K}_m(A, v_0) = \operatorname{span}\!\left\{ v_0, A v_0, A^2 v_0, \dots, A^{m-1} v_0 \right\}$$
+L'idea di Lanczos consiste nell'applicare il principio di Rayleigh-Ritz su $\mathcal{K}_m(A, v_0)$:
+\begin{enumerate}
+\item Si costruisce una base ortonormale $V_m = [v_0 \mid v_1 \mid \dots \mid v_{m-1}] \in \mathbb{R}^{n \times m}$ ($V_m^T V_m = I_m$) di $\mathcal{K}_m(A, v_0)$
+\item Si proietta l'operatore $A$ sul sottospazio ottenendo la matrice ridotta:$$T_m = V_m^T A V_m \in \mathbb{R}^{m \times m}$$
+\item Si calcolano gli autovalori $\theta_i$ (valori di Ritz) e gli autovettori $s_i \in \mathbb{R}^m$ di $T_m$ ($T_m s_i = \theta_i s_i$). I corrispondenti vettori di Ritz nello spazio originale $\mathbb{R}^n$ sono dati da:$$x_i = V_m s_i$$
+\end{enumerate}
+Poiché gli spazi di Krylov amplificano polinomialmente le componenti estremali dello spettro (teoria dei polinomi di Chebyshev), i valori di Ritz esterni di $T_m$ convergono agli autovalori estremi di $A$ anche quando $m \ll n$.
+
+\paragraph{Perché $T_m$ è Tridiagonale (Ricorrenza a Tre Termini)}
+Per una matrice generica non simmetrica, il processo di ortogonalizzazione di Arnoldi produce una matrice di Hessenberg superiore $H_m = V_m^T A V_m$ (piena sopra la diagonale), richiedendo di combinare tutti i vettori precedenti a ogni passo. Quando $A$ è simmetrica, accade una semplificazione decisiva:$$T_m^T = (V_m^T A V_m)^T = V_m^T A^T V_m = V_m^T A V_m = T_m$$Una matrice che è contemporaneamente Hessenberg superiore ($t_{i,j} = 0$ per $i > j + 1$) e simmetrica ($t_{i,j} = t_{j,i}$) deve necessariamente avere $t_{i,j} = 0$ anche per $j > i + 1$. Pertanto, $T_m$ è tridiagonale simmetrica:$$T_m = \begin{bmatrix} \alpha_0 & \beta_0 & 0 & \cdots & 0 \\ \beta_0 & \alpha_1 & \beta_1 & \ddots & \vdots \\ 0 & \beta_1 & \alpha_2 & \ddots & 0 \\ \vdots & \ddots & \ddots & \ddots & \beta_{m-2} \\ 0 & \cdots & 0 & \beta_{m-2} & \alpha_{m-1} \end{bmatrix}$$Uguagliando la $j$-esima colonna dell'identità $A V_m = V_m T_m + \beta_{m-1} v_m e_{m-1}^T$ si ricava la ricorrenza a tre termini di Lanczos:$$A v_j = \beta_{j-1} v_{j-1} + \alpha_j v_j + \beta_j v_{j+1} \qquad (\text{con } \beta_{-1} v_{-1} = 0)$$Da cui, imponendo l'ortonormalità $v_j^T v_{j-1} = 0$ e $v_j^T v_j = 1$, si ottengono le formule operative al passo $j$:
+\begin{itemize}
+\item $\alpha_j = v_j^T (A v_j)$
+\item $w_j = A v_j - \alpha_j v_j - \beta_{j-1} v_{j-1}$
+\item $\beta_j = \Vert{}w_j\Vert{}_2$
+\item Se $\beta_j > 0$, allora $v_{j+1} = w_j / \beta_j$.
+\end{itemize}
+
+\paragraph{Stima Esatta del Residuo a Costo $O(1)$}
+Moltiplicando a destra la relazione fondamentale $A V_m = V_m T_m + \beta_{m-1} v_m e_{m-1}^T$ per un autovettore $s_i$ di $T_m$ (tale che $T_m s_i = \theta_i s_i$ e $\Vert{}s_i\Vert{}_2 = 1$), si ottiene:$$A (V_m s_i) = V_m (T_m s_i) + \beta_{m-1} v_m (e_{m-1}^T s_i) \implies A x_i - \theta_i x_i = \beta_{m-1} s_{i, m-1} v_m$$Prendendo la norma euclidea e ricordando che $\Vert{}v_m\Vert{}_2 = 1$:$$\Vert{}A x_i - \theta_i x_i\Vert{}_2 = \vert{}\beta_{m-1}\vert{} \cdot \vert{}s_{i, m-1}\vert{}$$Questa identità fornisce l'errore residuo esatto della coppia di Ritz $(\theta_i, x_i)$ in $\mathbb{R}^n$ con una singola moltiplicazione scalare, senza dover costruire $x_i$ né eseguire prodotti matrice-vettore aggiuntivi.
+
+\paragraph{Il Teorema di Paige e la Ri-ortogonalizzazione Completa}
+In aritmetica esatta, la ricorrenza a tre termini garantisce che $v_{j+1}$ sia automaticamente ortogonale a tutti i vettori $v_0, \dots, v_{j-2}$. In aritmetica finita (virgola mobile), il teorema di Paige dimostra che la perdita di ortogonalità tra i vettori di Lanczos non è causata da errori casuali, bensì avviene esattamente nel momento in cui un autovalore di Ritz converge.
+
+Quando un valore di Ritz $\theta_i$ converge a un autovalore di $A$, la componente lungo l'autovettore corrispondente viene amplificata negli errori di arrotondamento e rientra nei nuovi vettori di Lanczos, generando autovalori "fantasma" (spurious eigenvalues), ossia copie duplicate di autovalori già converguti.
+
+Per eliminare completamente il problema mantenendo il codice semplice e affidabile, si applica la ri-ortogonalizzazione completa (Full Reorthogonalization - FRO): a ogni passo $j$, il vettore $w_j$ viene esplicitamente ortogonalizzato tramite doppio passaggio di Gram-Schmidt contro tutti i vettori precedenti $v_0, \dots, v_j$.
+
+\paragraph{Breakdown Invariante ($\beta_j = 0$)}
+Se durante le iterazioni si verifica $\beta_j = 0$, significa che $A v_j \in \operatorname{span}(v_0, \dots, v_j)$: il sottospazio $\mathcal{K}_{j+1}(A, v_0)$ è esattamente invariante rispetto ad $A$ e tutti i suoi $j + 1$ valori di Ritz sono autovalori esatti di $A$. Se servono ulteriori autovalori ($j + 1 < k$ e $j + 1 < n$), l'algoritmo può ripartire scegliendo un nuovo vettore normalizzato ortogonale ai precedenti e ponendo $\beta_j = 0$, spezzando $T_m$ in blocchi tridiagonali indipendenti.
+
+\textbf{Complessità Computazionale e Memoria}\\
+\begin{tabular}{lll}
+Risorsa & Lanczos (matsp, m passi) & Solutore denso (Jacobi / QR) \\
+Memoria & $O(\text{nnz} + m \cdot n + m^2)$ & $O(n^2)$ \\
+Costo prodotti $A v$ & $O(m \cdot \text{nnz})$ & -- \\
+Costo ri-ortogonalizzazione & $O(m^2 \cdot n)$ & -- \\
+Risoluzione $T_m$ tridiagonale & $O(m^2)$ & $O(n^3)$
+\end{tabular}
+Con $m \ll n$ (ad esempio $n = 2000$, $\text{nnz} = 10000$, $m = 30$), Lanczos richiede poche decine di kilobyte di RAM anziché decine di megabyte, rendendolo perfetto sia per grandi matrici sparse sia per sistemi con memoria segmentata come MS-DOS.
+
+
+\paragraph{Come calcolare i primi autovalori (quelli più piccoli)?}
+Se la tua funzione matsp\_eigen\_lanczos calcola gli autovalori partendo dagli estremi dello spettro (come fa il Lanczos standard non trasformato), per trovare i primi autovalori (quelli vicini a 0, legati alle frequenze più basse del Laplaciano, per l'esempio della matrice tridiagonale dal laplaciano 1D) di solito si ricorre a una di queste strategie:
+
+Shift-Invert Lanczos: Si applica l'algoritmo di Lanczos alla matrice invertita $(A - \sigma I)^{-1}$ (o si usa una trasformazione spettrale). In questo modo, gli autovalori vicini al target $\sigma$ (ad esempio $\sigma = 0$) diventano i più grandi nello spettro trasformato e vengono trovati per primi.
+
+
+
 
 
 

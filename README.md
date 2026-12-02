@@ -228,7 +228,10 @@ void main()
 	- [ ] Solver _CSR_
 		- [x] Conjugate gradient
 		- [x] Gauss-Sidel
-		- [ ] ...
+		- [ ] eigen
+			- [x] Lanczos
+			- [ ] Arnoldi
+			- [ ] Metodo delle Potenze
 	- [ ] core _BSR_
 	- [ ] moltiplicazione _BSR_
 	- [ ] Solver _BSR_
