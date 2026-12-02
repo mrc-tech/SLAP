@@ -944,6 +944,12 @@ Quindi la decomposizione QR di questo esempio per matrici $3\times 3$ è pari a:
 \end{equation}
 Questa formula può essere generalizzata al caso $n\times n$.
 
+\subsubsection{Nota su \texttt{mat\_qr\_solve} e precisione}
+
+Se decidi di usare decomposizioni ortogonali come base per gli autovalori, tieni presente che l'attuale mat\_qr\_solve usa Modified Gram-Schmidt. Per matrici mal condizionate MGS perde ortogonalità; passare alle riflessioni di Householder (che servono comunque per la riduzione a Hessenberg o tridiagonale) migliora drasticamente la stabilità numerica. Inoltre, assicurati di usare ovunque le tue macro SLAP\_FABS e SLAP\_SQRT invece di fabs e sqrt diretti, per non perdere precisione quando TYPE è long double.
+
+Vuoi incollare la parte finale del file con la tua attuale implementazione degli autovalori così la ottimizziamo insieme, oppure preferisci che scriviamo direttamente l'implementazione C89 di Jacobi simmetrico o di Hessenberg + Francis QR?
+
 
 \subsection{Cholesky decomposition}
 

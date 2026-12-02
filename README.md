@@ -140,6 +140,8 @@ void main()
 	- [ ] confronto tra versioni
 		- aggiungere controlli su altre funzioni (ripensare meglio)
 	- [ ] aggiungere confronti sulle matrici sparse
+- [ ] Aggiornare il README con le funzioni nuove (pensando bene alla API)
+	- `mat_lup_solve` potrei chiamarlo `mat_decomp_lup` per indicare che non risolve, ma fa la decomposizione della matrice. Ugualmente anche per le altre decomposizioni. Questo mi permetterebbe di mettere i file per la decomposizione delle matrici nella cartella corretta, invece che in "solve".
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
@@ -246,8 +248,9 @@ void main()
 
 <!-- v0.4-beta
 - fixed convertion from int to unsigned int
-- better memory menagement and optimization
-
+- better memory menagement and code cleanup
+- initial error handling through enum
+- 
 -->
 
 
