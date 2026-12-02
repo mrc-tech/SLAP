@@ -2038,6 +2038,174 @@ Questa funzione puo' essere usata come:
 \texttt{TYPE max\_eig = eigen\_power\_method(A, autovettore, 1e-6, 1000);}
 
 
+\section{Matrici sparse}
+
+Per integrare le matrici sparse in SLAP rispettando lo standard ANSI C89, il layout row-major della libreria e l'attenzione al consumo di memoria su sistemi limitati, il formato più naturale ed efficiente è il CSR (Compressed Sparse Row).
+
+\paragraph{Perché il formato CSR}
+Una matrice sparsa $m \times n$ con $nnz$ elementi non nulli viene memorizzata con soli tre array contigui:
+\begin{itemize}
+\item \texttt{val} (lunghezza $nnz$, tipo TYPE): i valori non nulli letti riga per riga.
+\item \texttt{col\_ind} (lunghezza $nnz$, tipo unsigned int): l'indice di colonna di ciascun elemento in val.
+\item \texttt{row\_ptr} (lunghezza $m + 1$, tipo unsigned int): gli indici in val e col\_ind in cui inizia ciascuna riga (row\_ptr[0] = 0, row\_ptr[m] = nnz).
+\end{itemize}
+Mantenendo gli indici di colonna col\_ind ordinati in senso crescente all'interno di ogni riga:
+\begin{itemize}
+\item \texttt{spmat\_get} opera in $O(\log(\text{nnz per riga}))$ tramite ricerca binaria.
+\item Il prodotto matrice-vettore $y = A x$ (\texttt{spmat\_mul\_vec}) opera in $O(nnz)$ con accessi perfettamente sequenziali alla memoria.
+\end{itemize}
+
+\paragraph{Il risolutore lineare più semplice: Gradiente Coniugato (CG) e BiCGSTAB / Gauss-Seidel}
+Per le matrici sparse, i metodi diretti (LU, Cholesky) soffrono di fill-in (riempimento di zeri durante l'eliminazione) e richiedono strutture dati dinamiche complesse. Il metodo iterativo più semplice e potente in assoluto è il Gradiente Coniugato (CG) (che hai già implementato per matrici dense in conjgrad.h), adattato al prodotto matrice-vettore sparso per matrici simmetriche definite positive (SPD).
+
+Se invece servono sistemi generici non simmetrici (es. convezione-diffusione), il metodo iterativo più semplice e compatto da scrivere senza precondizionatori complessi è Gauss-Seidel (o SOR), oppure BiCGSTAB. Qui sotto trovi il Gradiente Coniugato sparso (spmat\_conjgrad) — identico per interfaccia al tuo mat\_conjgrad — affiancato da Gauss-Seidel sparso (spmat\_gauss\_seidel) per matrici generiche a dominanza diagonale.
+
+
+\textbf{Nota sulle prestazioni in fase di costruzione}: \texttt{spmat\_set} è comodissimo per modificare singoli elementi o costruire matrici piccole/medie, ma ogni inserimento casuale sposta i successivi elementi in memoria con \texttt{memmove} ($O(nnz)$). Se in futuro dovessi caricare matrici grandi (migliaia di righe) da file, ti basterà inserirle in ordine di riga crescente (così \texttt{idx == m->nnz} e \texttt{memmove} non viene mai eseguito) oppure convertire da formato \textit{COO} (Coordinate List, triplette \texttt{(r, c, val)}).
+
+COO (Coordinate List) e CSR (Compressed Sparse Row) risolvono due fasi diverse del ciclo di vita di una matrice sparsa.
+
+Confronto diretto: \\
+\begin{tabular}{lll}
+Caratteristica & COO (Triplette row, col, val) & CSR (row\_ptr, col\_ind, val) \\
+Inserimento / Costruzione & O(1) ammortizzato (append in fondo, anche disordinato o con duplicati da sommare) & O(nnz) nel caso peggiore se gli inserimenti non sono ordinati (richiede memmove) \\
+Accesso casuale get(r, c) & O(nnz) (scansione lineare, se non ordinato) & O(log(nnz per riga)) con ricerca binaria \\
+Prodotto y=Ax (CG, Gauss-Seidel) & Più lento: accessi sparsi a y[row[k]] e nessun riutilizzo in registro & Ottimale: scansione contigua di val e col\_ind, accumulo in un registro per riga \\
+Memoria occupata & 3$\times$nnz elementi (row, col, val) & 2$\times$nnz+(nrows+1) elementi (risparmia circa 1/3 degli indici) \\
+Somma di contributi (es. FEM) & Naturale: aggiungi (r, c, v) e sommi i duplicati in un solo passaggio finale & Scomodo: ogni contributo richiede ricerca e possibile spostamento in memoria
+\end{tabular}
+Quando conviene l'uno o l'altro in SLAP
+\begin{itemize}
+\item Scegli CSR se:
+\begin{itemize}
+\item La struttura della matrice è nota o viene costruita riga per riga in ordine (come nelle differenze finite su griglie regolari o nella conversione spmat\_from\_mat).
+\item Vuoi mantenere un unico datatype semplice (spmat) pronto subito per i risolutori iterativi (spmat\_conjgrad, spmat\_gauss\_seidel) senza fasi di conversione.
+\item La memoria è stretta (es. target 16-bit/MS-DOS) e vuoi evitare il terzo array row\_ind di lunghezza nnz.
+\end{itemize}
+\item Scegli COO (come formato di costruzione/assemblaggio) se:
+\begin{itemize}
+\item Assembli matrici da file (es. formato Matrix Market .mtx), da grafi o da metodi agli elementi finiti (FEM), dove gli elementi arrivano in ordine arbitrario e spesso si sommano più contributi sulla stessa cella (r, c).
+\end{itemize}
+\end{itemize}
+
+\paragraph{L'approccio standard usato nelle librerie reali (SciPy, Eigen, SuiteSparse)}
+Nella pratica industriale non si sceglie tra i due, ma si usa COO per costruire e CSR per calcolare:
+\begin{enumerate}
+\item Si accumulano le triplette (r, c, v) in una struttura leggera spmat\_coo con spmat\_coo\_add(coo, r, c, v) in tempo O(1).
+\item Si chiama una funzione spmat\_from\_coo(coo) che ordina le triplette per (riga, colonna), somma eventuali duplicati e comprime gli indici di riga in row\_ptr, restituendo una spmat in formato CSR pura.
+\item Si libera coo e si lancia il risolutore su CSR.
+\end{enumerate}
+
+Se nella tua libreria prevedi di caricare matrici da file o assemblare sistemi non strutturati, aggiungere una piccola struct spmat\_coo con la sola funzione di conversione spmat\_from\_coo ti dà il meglio di entrambi i mondi mantenendo spmat (CSR) pulita e veloce per tutti i calcoli.
+
+
+
+Oltre a COO e CSR, esistono diversi formati per le matrici sparse, ognuno ottimizzato per una specifica struttura della matrice (bande, diagonali, blocchi) o per una fase particolare dell'algoritmo (costruzione dinamica, fattorizzazione diretta, calcolo vettoriale).
+
+\paragraph{CSC (Compressed Sparse Column)}
+È il duale esatto del CSR: invece di comprimere le righe, comprime le colonne tramite col\_ptr, row\_ind e val.
+\begin{itemize}
+\item Quando conviene: quando l'algoritmo accede alla matrice per colonne (ad esempio molte fattorizzazioni dirette sparse come LU/Cholesky sparse, o l'estrazione rapida di singole colonne).
+\item Relazione con CSR: memorizzare una matrice $A$ in formato CSC equivale esattamente a memorizzare la sua trasposta $A^T$ in formato CSR.
+\end{itemize}
+
+\paragraph{DIA (Diagonal Storage)}
+Memorizza solo le diagonali non nulle della matrice in un array bidimensionale denso di dimensione $n \times d$ (dove $d$ è il numero di diagonali attive) più un piccolo array di offset offsets[d].
+\begin{itemize}
+\item Quando conviene: matrici a banda regolare provenienti da differenze finite su griglie regolari (es. matrici tridiagonali, pentadiagonali, laplaciani 2D/3D).
+\item Vantaggi: elimina completamente il salvataggio degli indici di riga e colonna (risparmio massimo di RAM) e rende il prodotto matrice-vettore puramente vettorizzabile.
+\item Svantaggi: se anche un solo elemento cade su una nuova diagonale lontana, occorre allocare un'intera diagonale piena di zeri.
+\end{itemize}
+
+\paragraph{ELL (ELLPACK)}
+Comprime ogni riga della matrice in una matrice densa di dimensione $m \times K$, dove $K$ è il numero massimo di elementi non nulli in una singola riga, affiancata da una matrice $m \times K$ con i relativi indici di colonna.
+\begin{itemize}
+\item Quando conviene: matrici in cui tutte le righe hanno all'incirca lo stesso numero di elementi non nulli (es. mesh regolari o grafi a grado quasi costante) e su architetture SIMD/GPU.
+\item Svantaggi: se una sola riga ha 1000 elementi e tutte le altre ne hanno 4, spreca memoria allocando 1000 colonne per tutte le righe (problema risolto dall'ibrido HYB = ELL + COO).
+\end{itemize}
+
+\paragraph{BSR / BCSR (Block Compressed Sparse Row)}
+Identico al CSR, ma invece di memorizzare singoli scalari non nulli, memorizza piccoli blocchi densi di dimensione fissa $r \times c$ (es. $2 \times 2$, $3 \times 3$, $6 \times 6$).
+\begin{itemize}
+\item Quando conviene: sistemi fisici accoppiati (es. meccanica strutturale con 3 gradi di libertà per nodo, fluidodinamica, robotica), dove ogni nodo genera un blocchetto denso.
+\item Vantaggi: riduce l'overhead degli indici di un fattore $r \cdot c$ e migliora drasticamente l'uso della cache L1/registri perché ogni blocco viene moltiplicato come una piccola matrice densa.
+\end{itemize}
+
+\paragraph{LIL (List of Lists) e DOK (Dictionary of Keys)}
+Formati dinamici pensati esclusivamente per la costruzione incrementale e l'eliminazione gaussiana in-place:
+\begin{itemize}
+\item LIL: un array di $m$ liste collegate (o vettori dinamici), una per riga, contenenti coppie (colonna, valore) ordinate.
+\item DOK: una tabella hash che mappa la coppia (riga, colonna) al valore.
+\item Quando conviene: quando la struttura della matrice cambia continuamente (es. durante il fill-in di una fattorizzazione LU sparsa). Vengono quasi sempre convertiti in CSR o CSC prima di eseguire calcoli numerici intensivi.
+\end{itemize}
+
+\begin{tabular}{lll}
+\textbf{Formato} & \textbf{Ideale per} & \textbf{Sconsigliato per} \\
+CSR/CSC & Uso generale, algebra sparsa standard, CG/BiCGSTAB & Inserimenti casuali frequenti senza COO \\
+COO & Caricamento da file (.mtx), assemblaggio disordinato & Operazioni matematiche dirette e accesso get(r, c) \\
+DIA & Matrici tridiagonali/pentadiagonali (PDE su griglie regolari) & Matrici con pattern irregolare \\
+BSR & Sistemi a blocchi (FEM vettoriali, 3D) & Matrici con zeri sparsi isolati \\
+LIL/DOK & Modifica dinamica della struttura (fill-in) & Ambiente C89/MS-DOS (molte piccole malloc frammentano l'heap)
+\end{tabular}
+
+
+\subsection{BSR}
+
+Il formato BSR (Block Compressed Sparse Row, detto anche BCSR) è l'estensione a blocchi del CSR: invece di memorizzare singoli elementi scalari non nulli, suddivide la matrice in una griglia di piccoli sottomoduli (blocchi) densi di dimensione fissa $R \times C$ (ad esempio $2 \times 2$, $3 \times 3$ o $6 \times 6$) e memorizza solo i blocchi che contengono almeno un elemento diverso da zero.
+
+\paragraph{Struttura dati}
+Data una matrice $A$ di dimensioni $m \times n$, si scelgono le dimensioni fisse del blocco $R$ (righe per blocco) e $C$ (colonne per blocco), assumendo per semplicità che $m$ sia multiplo di $R$ e $n$ di $C$ (altrimenti si completa con zeri). La matrice viene vista come una griglia di $m_b \times n_b$ blocchi, dove:
+$$m_b = \frac{m}{R}, \qquad n_b = \frac{n}{C}$$
+Se nella matrice ci sono $nnz_b$ blocchi non nulli, il formato BSR usa esattamente gli stessi tre array del CSR, ma riferiti agli indici di blocco:
+\begin{itemize}
+\item \texttt{val} (lunghezza $nnz_b \cdot R \cdot C$, tipo TYPE): contiene i valori di tutti i blocchi non nulli memorizzati uno dopo l'altro in modo contiguo (ciascun blocco di dimensione $R \times C$ è salvato internamente in row-major).
+\item \texttt{col\_ind} (lunghezza $nnz_b$, tipo unsigned int): contiene l'indice di colonna di blocco ($0 \le j_b < n_b$) per ciascun blocco non nullo.
+\item \texttt{row\_ptr} (lunghezza $m_b + 1$, tipo unsigned int): indica l'indice del primo blocco non nullo di ciascuna riga di blocco $i_b$ (row\_ptr[0] = 0, row\_ptr[m\_b] = nnz\_b).
+\end{itemize}
+
+\paragraph{Esempio concreto ($4 \times 4$ con blocchi $2 \times 2$)}
+Consideriamo la seguente matrice $4 \times 4$ suddivisa in $2 \times 2$ blocchi di dimensione $R=2, C=2$:
+$$A = \left(\begin{array}{cc|cc} 1 & 2 & 0 & 0 \\ 3 & 4 & 0 & 0 \\ \hline 5 & 0 & 7 & 8 \\ 0 & 6 & 9 & 10 \end{array}\right) = \begin{pmatrix} B_{0,0} & \mathbf{0} \\ B_{1,0} & B_{1,1} \end{pmatrix}$$
+Qui abbiamo $m_b = 2$, $n_b = 2$ e $nnz_b = 3$ blocchi non nulli ($B_{0,0}$, $B_{1,0}$ e $B_{1,1}$):
+\begin{itemize}
+\item row\_ptr (lunghezza $m_b + 1 = 3$): [ 0, 1, 3 ]
+\begin{itemize}
+\item Riga di blocco 0: inizia a 0, finisce a 1 (1 blocco: $B_{0,0}$).
+\item Riga di blocco 1: inizia a 1, finisce a 3 (2 blocchi: $B_{1,0}$ e $B_{1,1}$).
+\end{itemize}
+\item col\_ind (lunghezza $nnz_b = 3$): [ 0, 0, 1 ]
+\begin{itemize}
+\item Il 1° blocco è alla colonna di blocco 0 ($B_{0,0}$).
+\item Il 2° blocco è alla colonna di blocco 0 ($B_{1,0}$).
+\item Il 3° blocco è alla colonna di blocco 1 ($B_{1,1}$).
+\end{itemize}
+\item val (lunghezza $3 \times 4 = 12$):[ 1, 2, 3, 4,   5, 0, 0, 6,   7, 8, 9, 10 ] (Nota: in $B_{1,0}$ gli zeri interni 0 vengono comunque memorizzati perché il blocco è denso $2 \times 2$).
+\end{itemize}
+
+\paragraph{Come si accede a un elemento A(r, c) (Getter)}
+Dato un indice di riga $r$ e di colonna $c$:
+\begin{enumerate}
+\item Si calcolano gli indici di blocco: $i_b = r / R$ e $j_b = c / C$.
+\item Si calcola l'offset interno al blocco: $r_{loc} = r \bmod R$ e $c_{loc} = c \bmod C$.
+\item Si cerca $j_b$ in col\_ind nell'intervallo [row\_ptr[i\_b], row\_ptr[i\_b + 1]).
+\item Se trovato all'indice di blocco $k$, il valore è:
+$$\text{val}[k \cdot (R \cdot C) + r_{loc} \cdot C + c_{loc}]$$
+\end{enumerate}
+
+\paragraph{Perché è molto più veloce del CSR nel prodotto $y = A x$}
+Nel CSR standard, per ogni singolo scalare non nullo bisogna leggere un intero da col\_ind e fare un accesso indiretto in memoria a x[col\_ind[k]]. Nel BSR con blocchi $3 \times 3$:
+\begin{itemize}
+\item Per ogni indice letto da col\_ind, si eseguono 9 moltiplicazioni anziché 1.
+\item I 3 elementi del vettore x corrispondenti a quella colonna di blocco (\texttt{x[jb*3+0], x[jb*3+1], x[jb*3+2]}) vengono caricati nei registri della CPU una volta sola e riutilizzati per tutte e 3 le righe del blocco.
+\item L'overhead degli indici di colonna (col\_ind) si riduce di un fattore $R \cdot C$ (es. 9 volte meno memoria per gli indici con blocchi $3 \times 3$).
+\end{itemize}
+
+\paragraph{Quando conviene usarlo (e quando evitarlo)}
+Ideale per: simulazioni fisiche accoppiate in cui ogni nodo ha più variabili (es. elastostatica 3D con spostamenti $u_x, u_y, u_z \implies$ blocchi $3 \times 3$; meccanica strutturale con traslazioni e rotazioni $\implies$ blocchi $6 \times 6$; sistemi di equazioni alle derivate parziali accoppiate).
+
+Da evitare per: matrici con zeri distribuiti in modo casuale o isolato (es. grafi sociali o reti), perché memorizzare gli zeri interni ai blocchi (explicit zeros) aumenterebbe sia la memoria occupata sia il numero di moltiplicazioni inutili per zero.
+
+
 
 
 

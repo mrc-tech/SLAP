@@ -33,9 +33,15 @@
 #include "eigen/eigen_qr.h" // Eigen-analysis using QR decomposition
 #include "eigen/eigen_iterative.h" // metodi iterativi
 
+// SPARSE:
+#include "sparse/sparse.h" // matrici sparse in formato CSR
+
 
 // UTILITIES:
 #include "utils/utils.h"
 #include "utils/random.h"
 #include "utils/constant.h" // scientific constants
+
+
+
 

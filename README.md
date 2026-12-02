@@ -208,6 +208,17 @@ void main()
    		- [ ] sample from gaussian distribution
 	- [ ] complex matrices <!-- questo mi sembra un po troppo fuori luogo, non saprei poi cosa farci -->
 	- [ ] ...
+- [ ] **SPARSE**
+	- [ ] inizializzatore COO
+	- [x] core _CSR_
+	- [ ] Solver _CSR_
+		- [x] Conjugate gradient
+		- [x] Gauss-Sidel
+		- [ ] ...
+	- [ ] core _BSR_
+	- [ ] moltiplicazione _BSR_
+	- [ ] Solver _BSR_
+
 
 <!--
 - [ ] **SOLVER**
