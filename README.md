@@ -133,6 +133,13 @@ void main()
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
 - [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
+- [ ] benchmark
+	- [x] confronto con Python/Scipy
+	- [ ] confronto con LAPACK
+	- [ ] confronto con Eigen
+	- [ ] confronto tra versioni
+		- aggiungere controlli su altre funzioni (ripensare meglio)
+	- [ ] aggiungere confronti sulle matrici sparse
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
