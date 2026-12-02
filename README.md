@@ -131,6 +131,7 @@ void main()
 <!--  v0.3-beta  to  v0.4-beta  -->
 - [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi)
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
+- [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
