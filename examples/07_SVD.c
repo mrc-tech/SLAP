@@ -36,6 +36,20 @@ int main()
 		mat_svd_free(svd);
 	}
 	
+	printf("--------------------------------\n");
+	
+	static TYPE c_data[] = {
+		3.0, 3.0, 2.0,
+		2.0, 3.0, -2.0
+	};
+	
+	A = mat_init(2, 3, c_data);
+	svd = mat_svd_solve(A);
+	
+	mat_print(svd->S); printf("\n");
+	mat_print(svd->U); printf("\n");
+	mat_print(svd->V); printf("\n");
+	
 	mat_free(A);
 	mat_free(b);
 }
