@@ -36,6 +36,7 @@
 // EIGEN:
 #include "eigen/eigen_qr.h" // Eigen-analysis using QR decomposition
 #include "eigen/eigen_iterative.h" // metodi iterativi
+#include "eigen/eigen_inverse_method.h" // inverse method
 
 // SPARSE:
 #include "sparse/sparse.h" // matrici sparse in formato CSR

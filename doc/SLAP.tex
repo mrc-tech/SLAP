@@ -2111,6 +2111,93 @@ Questa funzione puo' essere usata come:
 \texttt{TYPE max\_eig = eigen\_power\_method(A, autovettore, 1e-6, 1000);}
 
 
+
+\subsection{Inverse Power Iteration con Shift}
+
+\subsubsection{Principio Spettrale: la Trasformazione Shift-and-Invert}
+Il metodo delle potenze dirette ($v^{(m+1)} \propto A v^{(m)}$) converge esclusivamente all'autovalore di modulo massimo $\lambda_{\max}$, purché sia strettamente dominante ($\vert{}\lambda_{\max}\vert{} > \vert{}\lambda_2\vert{}$). Per isolare un autovalore interno allo spettro oppure l'autovalore di modulo minimo, si applica una trasformazione razionale all'operatore lineare $A \in \mathbb{R}^{n \times n}$.
+
+Sia $\sigma \in \mathbb{R}$ uno scalare detto shift, scelto in modo che non appartenga allo spettro $\Lambda(A)$ (ovvero $\det(A - \sigma I) \neq 0$). Partendo dall'equazione agli autovalori $A u_i = \lambda_i u_i$, sottraendo $\sigma u_i$ da entrambi i membri si ottiene:
+$$(A - \sigma I) u_i = (\lambda_i - \sigma) u_i$$
+Poiché $(A - \sigma I)$ è invertibile, moltiplicando a sinistra per $(A - \sigma I)^{-1}$ e dividendo per $(\lambda_i - \sigma)$ risulta:
+$$(A - \sigma I)^{-1} u_i = \frac{1}{\lambda_i - \sigma} u_i$$
+Questo risultato esprime un caso particolare dello Spectral Mapping Theorem:
+\begin{enumerate}
+\item Invarianza degli autovettori: gli operatori $A$ e $B = (A - \sigma I)^{-1}$ condividono esattamente gli stessi autovettori $\{u_1, \dots, u_n\}$ (e più in generale gli stessi sottospazi invarianti).
+\item Mappatura degli autovalori: ogni autovalore $\lambda_i$ di $A$ viene trasformato nell'autovalore $\mu_i = (\lambda_i - \sigma)^{-1}$ di $B$.
+\end{enumerate}
+Se esiste un unico autovalore $\lambda_k \in \Lambda(A)$ strettamente più vicino a $\sigma$ di tutti gli altri:$$\vert{}\lambda_k - \sigma\vert{} < \vert{}\lambda_i - \sigma\vert{} \qquad \forall i \neq k$$allora il suo reciproco $\mu_k = (\lambda_k - \sigma)^{-1}$ diventa l'autovalore strettamente dominante in modulo di $(A - \sigma I)^{-1}$:$$\vert{}\mu_k\vert{} = \frac{1}{\vert{}\lambda_k - \sigma\vert{}} > \frac{1}{\vert{}\lambda_i - \sigma\vert{}} = \vert{}\mu_i\vert{} \qquad \forall i \neq k$$Applicare il metodo delle potenze all'operatore inverso $B = (A - \sigma I)^{-1}$ fa quindi convergere le iterate all'autovettore $u_k$ associato a $\lambda_k$. Nel caso particolare $\sigma = 0$, l'algoritmo converge all'autovalore di modulo minimo $\lambda_{\min}$.
+
+\subsubsection{Analisi della Convergenza}
+
+\paragraph{Caso diagonalizzabile}
+Supponiamo che $A$ ammetta una base completa di autovettori $\{u_1, \dots, u_n\}$ e che il vettore iniziale normalizzato $v^{(0)}$ abbia una componente non nulla lungo $u_k$:
+$$v^{(0)} = \sum_{i=1}^{n} c_i u_i, \qquad c_k \neq 0$$
+Al passo $m$-esimo, l'iterazione produce un vettore proporzionale a $(A - \sigma I)^{-m} v^{(0)}$:
+$$v^{(m)} = \alpha_m (A - \sigma I)^{-m} v^{(0)} = \alpha_m \sum_{i=1}^{n} \frac{c_i}{(\lambda_i - \sigma)^m} u_i$$
+dove $\alpha_m$ è la costante di normalizzazione tale che $\Vert{}v^{(m)}\Vert{}_2 = 1$. Raccogliendo il fattore dominante $(\lambda_k - \sigma)^{-m}$ si evidenzia il comportamento asintotico:
+$$v^{(m)} = \frac{\alpha_m}{(\lambda_k - \sigma)^m} \left[ c_k u_k + \sum_{i \neq k} c_i \left( \frac{\lambda_k - \sigma}{\lambda_i - \sigma} \right)^m u_i \right]$$
+Poiché $\left\vert{}\frac{\lambda_k - \sigma}{\lambda_i - \sigma}\right\vert{} < 1$ per ogni $i \neq k$, tutti i termini della sommatoria decadono esponenzialmente a zero al crescere di $m$, e la direzione di $v^{(m)}$ allinea progressivamente a $u_k$.
+
+\paragraph{Tasso di convergenza}
+La convergenza è lineare (geometrica) con fattore di contrazione asintotico $\rho$:$$\rho = \frac{\vert{}\lambda_k - \sigma\vert{}}{\min_{i \neq k} \vert{}\lambda_i - \sigma\vert{}} < 1$$L'errore angolare $\theta_m = \angle(v^{(m)}, u_k)$ soddisfa $\sin \theta_m = O(\rho^m)$. Questa formula spiega perché la scelta dello shift sia così potente:
+\begin{itemize}
+\item Se $\sigma$ è lontano da $\lambda_k$, $\rho$ può essere vicino a $1$ (es. $\rho = 0.99$), richiedendo centinaia di iterazioni.
+\item Se $\sigma$ è una buona stima di $\lambda_k$ (es. $\vert{}\lambda_k - \sigma\vert{} \approx 10^{-3}$ mentre la distanza dal secondo autovalore più vicino è $\approx 1$), allora $\rho \approx 10^{-3}$: ogni singola iterazione guadagna 3 cifre decimali di precisione, raggiungendo la precisione di macchina in 4–5 passi.
+\end{itemize}
+
+\paragraph{Caso non diagonalizzabile (Blocchi di Jordan)}
+Se $\lambda_k$ ha molteplicità algebrica $p > 1$ ed è associato a un blocco di Jordan di dimensione $p$ (matrice difettiva), $(A - \sigma I)^{-m}$ introduce termini polinomiali di grado $p - 1$:$$\left\Vert{} v^{(m)} - u_k \right\Vert{}_2 = O\left(\frac{1}{m}\right)$$In questo scenario la convergenza rallenta drasticamente da geometrica a algebrica (sublineare), perché le componenti lungo i vettori generalizzati di Jordan decadono solo come $1/m$.
+
+\subsubsection{Stima dell'Autovalore e Precisione Quadratica}
+Una volta ottenuto $w^{(m)} = (A - \sigma I)^{-1} v^{(m)}$, esistono due modi per stimare $\lambda_k$ usando il quoziente di Rayleigh:
+\begin{enumerate}
+\item Valutazione sul vettore vecchio $v^{(m)}$: poiché $w^{(m)} \approx (\lambda_k - \sigma)^{-1} v^{(m)}$ e $\Vert{}v^{(m)}\Vert{}_2 = 1$, si ha $(v^{(m)})^T w^{(m)} \approx (\lambda_k - \sigma)^{-1}$, da cui:$$\tilde{\lambda}_k^{(m)} = \sigma + \frac{1}{(v^{(m)})^T w^{(m)}}$$
+\item Valutazione sul vettore aggiornato $w^{(m)}$ (preferibile): ricordando che $(A - \sigma I) w^{(m)} = v^{(m)}$, il quoziente di Rayleigh esatto calcolato sul nuovo vettore $w^{(m)}$ soddisfa l'identità algebrica:$$\lambda_k^{(m)} = \frac{(w^{(m)})^T A w^{(m)}}{(w^{(m)})^T w^{(m)}} = \frac{(w^{(m)})^T (A - \sigma I) w^{(m)} + \sigma (w^{(m)})^T w^{(m)}}{\Vert{}w^{(m)}\Vert{}_2^2} = \sigma + \frac{(v^{(m)})^T w^{(m)}}{\Vert{}w^{(m)}\Vert{}_2^2}$$
+\end{enumerate}
+Quest'ultima formula non richiede alcun prodotto matrice-vettore aggiuntivo e fornisce direttamente l'autovalore relativo all'iterata $v^{(m+1)} = w^{(m)} / \Vert{}w^{(m)}\Vert{}_2$.
+
+\paragraph{Il vantaggio delle matrici simmetriche}
+Il quoziente di Rayleigh $R(x) = \frac{x^T A x}{x^T x}$ è stazionario in corrispondenza degli autovettori ($\nabla R(u_k) = 0$) se e solo se $A$ è normale (in particolare, simmetrica reale $A = A^T$). Sviluppando in serie di Taylor intorno a $u_k$ con $v^{(m)} = u_k + \varepsilon e$ ($e \perp u_k$):
+\begin{itemize}
+\item Se $A = A^T$: il termine del primo ordine si annulla, quindi se l'errore sull'autovettore è $O(\varepsilon)$, l'errore sull'autovalore è $O(\varepsilon^2)$ (precisione quadratica). Un autovettore preciso a $10^{-8}$ produce un autovalore preciso a $10^{-16}$.
+\item Se $A \neq A^T$: il termine lineare non si annulla e l'errore sull'autovalore resta $O(\varepsilon)$, a meno di non calcolare anche l'autovettore sinistro $y$ ($y^T A = \lambda y^T$) e usare il quoziente di Rayleigh bilatero $\frac{y^T A x}{y^T x}$.
+\end{itemize}
+
+\subsubsection{Il Paradosso della Quasi-Singolarità e l'Analisi di Wilkinson}
+A prima vista, scegliere $\sigma$ molto vicino a $\lambda_k$ sembra numericamente suicida: il numero di condizionamento della matrice shiftata cresce infatti come:
+$$\kappa_2(A - \sigma I) = \Vert{}A - \sigma I\Vert{}_2 \Vert{}(A - \sigma I)^{-1}\Vert{}_2 \approx \frac{\Vert{}A - \sigma I\Vert{}_2}{\vert{}\lambda_k - \sigma\vert{}} \xrightarrow{\sigma \to \lambda_k} \infty$$
+Quando $\sigma \approx \lambda_k$, il sistema lineare $(A - \sigma I) w = v^{(m)}$ è gravemente malcondizionato e la soluzione calcolata $\hat{w}$ subisce un errore relativo enorme. Tuttavia, l'analisi dell'errore all'indietro (backward error analysis) di Wilkinson dimostra che questo errore non danneggia l'autovettore:
+\begin{itemize}
+\item Un risolutore stabile come la fattorizzazione LU con pivoting parziale ($P(A - \sigma I) = LU$) produce una soluzione $\hat{w}$ che è la soluzione esatta di un problema leggermente perturbato:$$(A - \sigma I + E) \hat{w} = v^{(m)}, \qquad \Vert{}E\Vert{}_2 \approx \epsilon_{\text{mach}} \Vert{}A\Vert{}_2$$
+\item Sviluppando $\hat{w}$ nella base degli autovettori, la componente lungo $u_k$ è amplificata di un fattore $\sim \vert{}\lambda_k - \sigma\vert{}^{-1} \gg 1$. Anche l'errore introdotto dalla perturbazione $E$ viene amplificato quasi interamente nella stessa direzione di $u_k$.
+\item Poiché il passo successivo normalizza il vettore ($v^{(m+1)} = \hat{w} / \Vert{}\hat{w}\Vert{}_2$), il fattore di amplificazione si elide e la direzione di $u_k$ rimane intatta fino alla precisione di macchina.
+\end{itemize}
+
+\textbf{Nota implementativa per SLAP}: se $\sigma$ coincide con $\lambda_k$ entro la precisione di macchina, durante la fattorizzazione LU può comparire un pivot nullo $U_{ii} = 0$. Invece di abortire con SLAP\_ERR\_SINGULAR, gli algoritmi professionali (come LAPACK) sostituiscono il pivot nullo con $\epsilon_{\text{mach}} \Vert{}A\Vert{}_\infty$: in quel caso $\sigma$ è già l'autovalore esatto e una singola sostituzione all'indietro restituisce subito l'autovettore corrispondente.
+
+\subsubsection{Complessità Computazionale e Certificato di Arresto a Costo $O(n)$}
+\paragraph{Struttura dei costi}
+Calcolare esplicitamente l'inversa $B = (A - \sigma I)^{-1}$ è sempre sconsigliato: costa più operazioni, introduce errori di arrotondamento aggiuntivi e distrugge l'eventuale sparsità di $A$. Poiché lo shift $\sigma$ è fisso durante tutto il ciclo:
+\begin{enumerate}
+\item Pre-processing (una tantum): si fattorizza $A - \sigma I$ tramite LU con pivoting parziale in $\frac{2}{3}n^3$ operazioni in virgola mobile (flops). Se $A$ è già ridotta in forma di Hessenberg superiore, la fattorizzazione LU richiede solo $O(n^2)$ flops.
+\item Ciclo iterativo: ogni iterazione risolve due sistemi triangolari ($L y = P v^{(m)}$ e $U w = y$) al costo di soli $2n^2$ flops.
+\end{enumerate}
+
+\paragraph{Calcolo del residuo senza moltiplicazione matrice-vettore}
+Arrestare il ciclo controllando solo $\vert{}\lambda^{(m)} - \lambda^{(m-1)}\vert{} < \text{tol}$ può trarre in inganno su matrici non normali, dove l'autovalore può stagnare prima che l'autovettore sia realmente convergente. Il vero certificato di convergenza è la norma del residuo:$$r^{(m+1)} = A v^{(m+1)} - \lambda_k^{(m)} v^{(m+1)}$$Sfruttando la relazione $(A - \sigma I) w^{(m)} = v^{(m)}$, si ricava $A w^{(m)} = \sigma w^{(m)} + v^{(m)}$. Dividendo entrambi i membri per $\Vert{}w^{(m)}\Vert{}_2$ (ricordando che $v^{(m+1)} = w^{(m)} / \Vert{}w^{(m)}\Vert{}_2$):$$r^{(m+1)} = \left(\sigma - \lambda_k^{(m)}\right) v^{(m+1)} + \frac{1}{\Vert{}w^{(m)}\Vert{}_2} v^{(m)}$$Questa formula permette di calcolare l'esatto residuo $\Vert{}A v^{(m+1)} - \lambda_k^{(m)} v^{(m+1)}\Vert{}_2$ in tempo lineare $O(n)$ usando solo vettori già in memoria, evitando un prodotto matrice-vettore $O(n^2)$ a ogni iterazione.
+
+\subsubsection{Limiti, Casi Patologici ed Estensioni}
+\begin{itemize}
+\item Autovalori complessi coniugati (matrici reali non simmetriche): se $A \in \mathbb{R}^{n \times n}$ ha una coppia complessa $\lambda_{1,2} = \alpha \pm i\beta$ ($\beta \neq 0$) ed è la più vicina allo shift reale $\sigma$, si ha $\vert{}\lambda_1 - \sigma\vert{} = \vert{}\lambda_2 - \sigma\vert{}$. Nessuno dei due autovalori è strettamente dominante: il vettore $v^{(m)}$ non converge ma oscilla nel piano invariante bidimensionale generato da $\text{Re}(u_1)$ e $\text{Im}(u_1)$. Per estrarli servono shift complessi oppure metodi a sottospazi (Arnoldi / QR a doppio shift).
+\item Autovalori equidistanti ($\lambda_1 = \sigma + \delta$, $\lambda_2 = \sigma - \delta$): se lo shift cade esattamente a metà tra due autovalori reali distinti, $\vert{}\mu_1\vert{} = \vert{}\mu_2\vert{}$ e l'iterazione oscilla. Basta perturbare leggermente $\sigma$ (es. $\sigma \leftarrow \sigma + 10^{-4}$) per rompere la simmetria e ripristinare la convergenza.
+\item Rayleigh Quotient Iteration (RQI): se a ogni iterazione si aggiorna lo shift ponendo $\sigma_m = (v^{(m)})^T A v^{(m)}$, bisogna ricalcolare la fattorizzazione LU a ogni passo ($O(n^3)$ per iterazione), ma l'ordine di convergenza passa da lineare a cubico ($\varepsilon_{m+1} = O(\varepsilon_m^3)$) per matrici simmetriche e quadratiche ($\varepsilon_{m+1} = O(\varepsilon_m^2)$) per matrici generiche, convergendo solitamente in 3–5 iterazioni totali.
+\item Ricerca di più autovalori vicini a $\sigma$: per trovare un cluster di autovalori intorno a $\sigma$, dopo aver trovato $u_1$ si può proiettare fuori la componente lungo $u_1$ a ogni passo ($w \leftarrow w - (u_1^T w) u_1$ nel caso simmetrico, oppure tramite deflazione di Wielandt nel caso generico).
+\end{itemize}
+
+
+
+
 \section{Matrici sparse}
 
 Per integrare le matrici sparse in SLAP rispettando lo standard ANSI C89, il layout row-major della libreria e l'attenzione al consumo di memoria su sistemi limitati, il formato più naturale ed efficiente è il CSR (Compressed Sparse Row).
