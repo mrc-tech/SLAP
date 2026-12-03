@@ -89,6 +89,7 @@ SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col)
 {
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return (TYPE)0.0; } // errore: indici sbagliati
+	SLAP_SET_ERR(SLAP_OK);
 	return M->data[row*M->n_cols + col];  // row-major
 }
 
@@ -97,6 +98,7 @@ SLAP_INLINE int mat_set(const mat* M, unsigned int row, unsigned int col, TYPE v
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return 0; } // errore: indici sbagliati
 	M->data[row*M->n_cols + col] = val; // row-major
+	SLAP_SET_ERR(SLAP_OK);
 	return 1; // non ci sono stati errori
 }
 
@@ -110,6 +112,7 @@ mat* mat_init(unsigned int num_rows, unsigned int num_cols, TYPE data[])
 	if(!m){ return NULL; } // SENZA MESSAGGI DI ERRORE?????
 //	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
 	memcpy(m->data, data, num_rows*num_cols * sizeof(TYPE)); // copia la memoria
+	SLAP_SET_ERR(SLAP_OK);
 	return m;
 }
 

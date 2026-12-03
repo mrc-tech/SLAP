@@ -104,27 +104,101 @@ SLAP_INLINE TYPE slap_fabs(TYPE x) { return (x < (TYPE)0.0) ? -x : x; }
 /* Error codes */
 typedef enum {
 	SLAP_OK = 0,
-	SLAP_ERR_NULL, // NULL input
-	SLAP_ERR_MEM,
-	SLAP_ERR_DIM,
-	SLAP_ERR_INDEX,
-	SLAP_ERR_OVERFLOW,
-	SLAP_ERR_SINGULAR,
-	SLAP_ERR_NOT_VECTOR,
-	SLAP_ERR_NOT_SPD,  // Matrice non simmetrica o non definita positiva (Cholesky)
-	SLAP_ERR_CONVERGENCE   /* Algoritmo iterativo non convergente */
+	SLAP_ERR_NULL,        /* Puntatore NULL in ingresso */
+	SLAP_ERR_MEM,         /* Fallimento malloc / calloc / realloc */
+	SLAP_ERR_DIM,         /* Dimensioni incompatibili o nulle */
+	SLAP_ERR_INDEX,       /* Indice riga/colonna fuori range */
+	SLAP_ERR_OVERFLOW,    /* Overflow aritmetico su size_t / unsigned int */
+	SLAP_ERR_SINGULAR,    /* Matrice singolare o pivot nullo */
+	SLAP_ERR_NOT_VECTOR,  /* Atteso vettore riga o colonna */
+	SLAP_ERR_NOT_SPD,     /* Matrice non simmetrica o non definita positiva (Cholesky) */
+	SLAP_ERR_CONVERGENCE, /* Metodo iterativo non convergente */
+	SLAP_ERR_IO,          /* Errore apertura/lettura file */
+	SLAP_ERR_PARSE        /* Formato dati non valido in input */
 } slap_error_t;
 
-extern int slap_errno;
+/* Stato globale dell'ultimo errore (zero allocazioni) */
+extern int         slap_errno;
+extern const char *slap_err_func;
+extern const char *slap_err_msg;
+extern const char *slap_err_file;
+extern int         slap_err_line;
 
-#define SLAP_SET_ERR(code)   \
-	do {                     \
-		slap_errno = (code); \
+#define SLAP_SET_ERR(code) \
+	do { if ((code) == SLAP_OK) { SLAP_SUCCESS(); } else { SLAP_FAIL((code), "", ""); } } while (0)
+
+/* Opzionale: se definito prima di includere SLAP.h, interrompe su errore (utile nei test) */
+#ifdef SLAP_ABORT_ON_ERROR
+	#define SLAP_ON_FAIL_() do { slap_perror("SLAP FATAL"); exit(EXIT_FAILURE); } while (0)
+#else
+	#define SLAP_ON_FAIL_() ((void)0)
+#endif
+
+#define SLAP_SUCCESS()              \
+	do {                            \
+		slap_errno    = SLAP_OK;    \
+		slap_err_func = "";         \
+		slap_err_msg  = "";         \
+		slap_err_file = "";         \
+		slap_err_line = 0;          \
 	} while (0)
 
+#define SLAP_FAIL(code, func, msg)        \
+	do {                                  \
+		slap_errno    = (code);           \
+		slap_err_func = (func);           \
+		slap_err_msg  = (msg);            \
+		slap_err_file = __FILE__;         \
+		slap_err_line = __LINE__;         \
+		SLAP_ON_FAIL_();                  \
+	} while (0)
+
+
+
 //#ifdef SLAP_IMPLEMENTATION
-int slap_errno = SLAP_OK;
-//#endif
+
+int         slap_errno    = SLAP_OK;
+const char *slap_err_func = "";
+const char *slap_err_msg  = "";
+const char *slap_err_file = "";
+int         slap_err_line = 0;
+
+const char* slap_strerror(int code)
+{
+	switch (code) {
+		case SLAP_OK:              return "Success";
+		case SLAP_ERR_NULL:        return "Null pointer argument";
+		case SLAP_ERR_MEM:         return "Memory allocation failed";
+		case SLAP_ERR_DIM:         return "Invalid or incompatible matrix dimensions";
+		case SLAP_ERR_INDEX:       return "Index out of bounds";
+		case SLAP_ERR_OVERFLOW:    return "Integer or memory size overflow";
+		case SLAP_ERR_SINGULAR:    return "Matrix is singular or degenerate";
+		case SLAP_ERR_NOT_VECTOR:  return "Expected row or column vector";
+		case SLAP_ERR_NOT_SPD:     return "Matrix is not symmetric positive-definite";
+		case SLAP_ERR_CONVERGENCE: return "Iterative solver failed to converge";
+		case SLAP_ERR_IO:          return "File I/O error";
+		case SLAP_ERR_PARSE:       return "Malformed input data";
+		default:                   return "Unknown SLAP error";
+	}
+}
+
+void slap_perror(const char *prefix)
+{
+	if(slap_errno == SLAP_OK) return;
+	
+	if(prefix && prefix[0] != '\0') fprintf(stderr, "%s: ", prefix);
+	fprintf(stderr, "[%s] %s",
+	        (slap_err_func && slap_err_func[0]) ? slap_err_func : "SLAP",
+	        slap_strerror(slap_errno));
+	
+	if(slap_err_msg && slap_err_msg[0]) fprintf(stderr, " - %s", slap_err_msg);
+#if SLAP_DEBUG
+	if(slap_err_file && slap_err_file[0]) fprintf(stderr, " (%s:%d)", slap_err_file, slap_err_line);
+#endif
+	fprintf(stderr, "\n");
+}
+
+//#endif /* SLAP_IMPLEMENTATION */
 
 
 #endif /* SLAP_DEFS */

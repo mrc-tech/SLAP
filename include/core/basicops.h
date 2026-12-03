@@ -54,6 +54,7 @@ mat* mat_copy(const mat *m)
 	
 //	for(i=0; i<res->n_rows*res->n_cols; i++) res->data[i] = m->data[i];
 	memcpy(res->data, m->data, m->n_rows*m->n_cols * sizeof(TYPE)); // forse piu' veloce del for
+	SLAP_SET_ERR(SLAP_OK);
 	return res;
 }
 
@@ -73,6 +74,7 @@ mat* mat_transpose(const mat* matrix)
 			m->data[r * m->n_cols + c] = matrix->data[c * m->n_rows + r];
 		}
 	}
+	SLAP_SET_ERR(SLAP_OK);
 	return m;
 }
 

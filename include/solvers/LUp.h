@@ -23,8 +23,10 @@ typedef struct _mat_lup {
 
 mat_lup* mat_lup_new(mat *L, mat *U, mat *P, unsigned int num_permutations)
 {
+	if(!L || !U || !P){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	mat_lup *m = malloc(sizeof(*m));
-	MEM_CHECK(m);
+//	MEM_CHECK(m);
+	if(!m){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
 	m->L = L;
 	m->U = U;
 	m->P = P;
