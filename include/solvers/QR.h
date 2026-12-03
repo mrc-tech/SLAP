@@ -117,13 +117,14 @@ mat_qr* mat_qr_solve(const mat *m)
 		}
 		
 		qr->R->data[k*cols+k] = norm; // R_{k,k} = ||q_k||
-		if(norm < SLAP_ALMOST_ZERO){
-			// Se la colonna e' un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
-			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
-		}else{
-			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
-			for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm;
-		}
+		for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm; // Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
+//		if(norm < SLAP_ALMOST_ZERO){
+//			// Se la colonna e' un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
+//			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
+//		}else{
+//			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
+//			for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm;
+//		}
 
 		// 3. Ortogonalizzazione di tutte le colonne successive j contro la colonna ortogonale k
 		for(j=k+1; j<cols; j++){

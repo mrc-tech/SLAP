@@ -31,6 +31,7 @@ mat_lup* mat_lup_new(mat *L, mat *U, mat *P, unsigned int num_permutations)
 	m->U = U;
 	m->P = P;
 	m->num_permutations = num_permutations;
+	SLAP_SUCCESS();
 	return m;
 }
 

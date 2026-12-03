@@ -20,7 +20,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	mat *x, *rv, *p, *Ap; // column vector (all zero)
 	short converged = 0;
 	
-	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum;
+	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
 	
 	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
 	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }

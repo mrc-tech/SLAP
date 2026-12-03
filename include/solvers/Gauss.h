@@ -98,7 +98,7 @@ mat *mat_GaussJordan(const mat *m)
 	unsigned int i=0, j=0, k;
 	int pivot;
 	
-	r = mat_copy(m)
+	r = mat_copy(m);
 	if(!r) return NULL;
 	
 	while(j < r->n_cols && i < r->n_rows){

@@ -307,6 +307,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
 	TYPE *rv, *p, *Ap;
 	mat *x;
+	short converged = 0;
 
 	if(!A || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // errore: NULL input
 	if(A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){
@@ -346,7 +347,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	}
 
 	for(k=0; k<max_iter; k++){ // ciclo di convergenza, fino al massimo delle iterazioni
-		if(SLAP_SQRT(r_dot_r) / norm_b < tol) break; // convergenza
+		if(SLAP_SQRT(r_dot_r) / norm_b < tol) { converged = 1; break; } // convergenza
 
 		/* Prodotto sparso Ap = A * p in O(nnz) */
 		for(r=0; r<n; r++){
@@ -360,12 +361,9 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 		p_Ap_dot = (TYPE)0.0;
 		for(i=0; i<n; i++) p_Ap_dot += p[i] * Ap[i];
 
-		if(SLAP_FABS(p_Ap_dot) < SLAP_ALMOST_ZERO){
-			mat_free(x);
-			free(rv);
-			free(p);
-			free(Ap);
-			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: matrice singolare?
+		if(p_Ap_dot <= SLAP_ALMOST_ZERO){
+			mat_free(x); free(rv); free(p); free(Ap);
+			SLAP_SET_ERR(SLAP_ERR_NOT_SPD);
 			return NULL;
 		}
 
@@ -378,7 +376,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 			r_dot_r_new += rv[i] * rv[i];
 		}
 
-		if(SLAP_SQRT(r_dot_r_new) / norm_b < tol) break; // test convergenza
+		if(SLAP_SQRT(r_dot_r_new) / norm_b < tol){ converged = 1; break; } // test convergenza
 
 		beta = r_dot_r_new / r_dot_r; // rapporto tra norma nuova e vecchia
 		for(i=0; i<n; i++) p[i] = rv[i] + beta * p[i];
@@ -388,7 +386,8 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	free(rv);
 	free(p);
 	free(Ap);
-	SLAP_SET_ERR(SLAP_OK);
+	if(!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+	else SLAP_SET_ERR(SLAP_OK);
 	return x;
 }
 
