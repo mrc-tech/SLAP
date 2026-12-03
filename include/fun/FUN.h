@@ -12,4 +12,6 @@
 #include "norm.h"	// matrix norms
 #include "vec_prod.h"	// vector product
 
+#include "SPD.h" // check if is Symmetric and Positive Defined
+
 #endif // SLAP_FUN

@@ -636,9 +636,9 @@ dove, in questo caso, $\alpha = 2.37$. Il problema di questo algoritmo e' che il
 
 \subsubsection{Strassen}
 
-Stabilità numerica: Strassen esegue più somme e sottrazioni rispetto a mat_mul, quindi accumula un errore di arrotondamento leggermente maggiore (soprattutto con matrici malcondizionate o con ordini di grandezza molto diversi). Per verificarne la correttezza rispetto a mat_mul, usa una tolleranza leggermente più ampia di SLAP_MIN_COEF (ad esempio 1e-9 su double per matrici $256 \times 256$).
+Stabilità numerica: Strassen esegue più somme e sottrazioni rispetto a mat\_mul, quindi accumula un errore di arrotondamento leggermente maggiore (soprattutto con matrici malcondizionate o con ordini di grandezza molto diversi). Per verificarne la correttezza rispetto a mat\_mul, usa una tolleranza leggermente più ampia di SLAP\_MIN\_COEF (ad esempio 1e-9 su double per matrici $256 \times 256$).
 
-Taratura della soglia: su CPU moderne con -O2 o -O3, il punto di pareggio (SLAP_STRASSEN_THRESHOLD) cade di solito tra 64 e 128. Su sistemi con poca RAM o 16-bit DOS, conviene mantenerlo a 64 o usare direttamente mat_mul, dato che una singola allocazione su DOS è limitata a 64 KB.
+Taratura della soglia: su CPU moderne con -O2 o -O3, il punto di pareggio (SLAP\_STRASSEN\_THRESHOLD) cade di solito tra 64 e 128. Su sistemi con poca RAM o 16-bit DOS, conviene mantenerlo a 64 o usare direttamente mat\_mul, dato che una singola allocazione su DOS è limitata a 64 KB.
 
 Rispetto a \texttt{mat\_mul}, che non alloca alcuna memoria ausiliaria oltre alla matrice risultato $C$, Strassen richiede da $\frac{2}{3} N^2$ a $1 N^2$ elementi extra nel caso migliore, fino a quasi $4 P^2$ elementi nel caso peggiore (matrici rettangolari o non divisibili che richiedono padding).
 
@@ -673,6 +673,33 @@ Un'altra norma importante è quella di Frobenius (usata ad esempio nella definiz
 ||\mathbf{A}||_F = \sqrt{\sum_{i=1}^n \sum_{j=1}^m |A_{ij}^2|} = 
 \sqrt{\text{tr}(\mathbf{A}\mathbf{A}^T)}
 \end{equation}
+
+
+\subsection{simmetrica definita positiva (SPD)}
+
+Il metodo migliore (e più veloce) per verificare se una matrice è simmetrica definita positiva (SPD) sfrutta proprio mat\_chol\_solve, che hai già implementato in Cholesky.h, preceduto da due filtri rapidi a zero allocazioni per scartare subito i casi banali.
+
+\textbf{Confronto tra i metodi}:\\
+\begin{tabular}{p{3cm}p{12mm}p{7cm}}
+\textbf{Metodo} & \textbf{Costo} & \textbf{Pro e contro pratici} \\
+Fattorizzazione di Cholesky & $O(n^3 / 3)$ & Scelta migliore: metà delle operazioni di LU, numericamente stabile, si interrompe appena trova un pivot $\le 0$. \\
+Criterio di Sylvester (minori principali $\det(A_k) > 0$) & $O(n^4)$ & Molto citato nei corsi universitari, ma sconsigliato in codice: calcolare $n$ determinanti è lentissimo e il determinante va facilmente in overflow/underflow. \\
+Autovalori ($\lambda_i > 0$) & $O(n^3)$ iterativo & Molto più lento di Cholesky e soggetto a errori di convergenza. \\
+Dominanza diagonale stretta ($A_{ii} > \sum_{j \neq i} \vert{}A_{ij}\vert{}$) & $O(n^2)$ & È solo una condizione sufficiente (molte matrici SPD non sono a dominanza diagonale).
+\end{tabular}
+
+
+Dettagli utili
+
+Zero sprechi di memoria sui falsi: i passi 1 e 2 lavorano in-place senza chiamare malloc. Se un elemento diagonale è $\le 0$, se la matrice non è simmetrica o se viola la disuguaglianza $\vert{}A_{ij}\vert{} < \sqrt{A_{ii} A_{jj}}$ (condizione necessaria affinché ogni sottomatrice principale $2 \times 2$ abbia determinante positivo), la funzione esce subito senza allocare la matrice L.
+
+Distinzione tra errore e risposta negativa: se A è NULL o rettangolare, mat\_is\_spd ritorna 0 e imposta slap\_errno (SLAP\_ERR\_NULL / SLAP\_ERR\_DIM). Se invece A è una valida matrice quadrata non definita positiva, ritorna 0 con slap\_errno == SLAP\_OK.
+
+Matrici non simmetriche: in senso stretto, una matrice reale quadrata non simmetrica $A$ soddisfa $x^T A x > 0$ ($\forall x \neq 0$) se e solo se la sua parte simmetrica $H = \frac{1}{2}(A + A^T)$ è SPD. Se mai ti servisse anche il caso generale, basta calcolare $H = \frac{1}{2}(A + A^T)$ e passarlo a mat\_is\_spd(H).
+
+(Nota rapida già che tocchi Cholesky.h: in mat\_det\_Chol dentro det.h manca mat\_free(L); prima del return prod * prod; finale.)   
+
+
 
 
 

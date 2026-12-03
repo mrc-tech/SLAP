@@ -199,7 +199,7 @@ void main()
 		- [x] pseudoinversa di Moore-Penrose (aggiunta in `SVD`)
 	- [ ] positive defined check
 		- [ ] Eigenvalues? <!-- in realta' e' lento in questo modo. Usare altri metodi -->
-		- [ ] Cholesky
+		- [x] Cholesky
 		- [ ] altri metodi definiti nei video Youtube?
 	- [ ] exponent
 	- [ ] norms
