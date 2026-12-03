@@ -21,7 +21,6 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	short converged = 0;
 	
 	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum;
-	TYPE norm_b = sqrt(mat_dot(b, b)); // Prima del ciclo calcola la norma di b
 	
 	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
 	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }
@@ -46,7 +45,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	memcpy(p->data,  b->data, n*sizeof(TYPE));
 	
 	r_dot_r = mat_dot(rv, rv); // Calcoliamo il prodotto scalare r^T * r iniziale
-	norm_b  = SLAP_SQRT(r_dot_r);
+	norm_b  = SLAP_SQRT(r_dot_r); // Prima del ciclo calcola la norma di b
 	if(norm_b == (TYPE)0.0){
 		mat_free(rv);
 		mat_free(p);
@@ -73,7 +72,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 		// -----------------------------------------------------------
 		
 		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
-		if(SLAP_FABS(p_Ap_dot) <= SLAP_ALMOST_ZERO){ // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
+		if(p_Ap_dot <= SLAP_ALMOST_ZERO){ // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
 			mat_free(x);
 			mat_free(rv);
 			mat_free(p);

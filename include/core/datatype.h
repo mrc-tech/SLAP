@@ -31,12 +31,12 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 	mat * m; // return matrix
 	unsigned int count;
 	
-	if(num_rows == 0 || num_cols == 0) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; } // errore: dimensioni errate
+	if(num_rows == 0 || num_cols == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_new", "dimensions must be > 0"); return NULL; } // errore: dimensioni errate
 	
 	/* Prevent size_t multiplication overflow (critical on 16-bit DOS) */
 	if(num_rows > ((unsigned int)-1) / num_cols){
-		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
-//		SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "overflow");
+//		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
+		SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "rows * cols overflow");
 		/* Forse, invece di questi messaggi di errore generici, voglio mettere dei messaggi
 		piu' specifici: come ad esempio "mat_new: multiplcation overflow".
 		In questo modo capisco esattamente dove nel codice ha fallito.
@@ -44,19 +44,19 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 		return NULL;
 	}
 	count = num_rows * num_cols;
-	if (count > ((unsigned int)-1) / sizeof(TYPE)) { SLAP_SET_ERR(SLAP_ERR_OVERFLOW); return NULL; }
+	if(count > ((unsigned int)-1) / sizeof(TYPE)){ SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "byte size overflow"); return NULL; }
 	/* controlli che num_rows * num_cols non superi unsigned int, ma poi passi count * sizeof(TYPE) a calloc. 
 	Su Turbo C++ (16-bit) size_t arriva a 65535 byte: una matrice 90 x 90 di long double (8100 elementi, 81000 byte) 
 	supera il controllo, wrappa a 15464 byte e corrompe l'heap. */
 	
 	m = (mat*)malloc(sizeof(mat));
 //	MEM_CHECK(m);
-	if(!m){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione (INVECE DI MEM_CHECK?)
+	if(!m){ SLAP_FAIL(SLAP_ERR_MEM, "mat_new", "failed to allocate mat struct"); return NULL; } // controlla l'allocazione (INVECE DI MEM_CHECK?)
 	
 //	m->data = calloc(num_rows*num_cols, sizeof(*m->data));
 //	MEM_CHECK(m->data);
 	m->data = (TYPE*)calloc(count, sizeof(TYPE)); // allocate space for the data
-	if(!m->data) { free(m); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione
+	if(!m->data) { free(m); SLAP_FAIL(SLAP_ERR_MEM, "mat_new", "failed to allocate matrix buffer"); return NULL; } // controlla l'allocazione
 	
 	m->n_rows = num_rows;
 	m->n_cols = num_cols;
@@ -82,7 +82,8 @@ void mat_free(mat* matrix)
 
 SLAP_INLINE unsigned int mat_size(const mat* M)
 {
-	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
+	if(!M){ SLAP_FAIL(SLAP_ERR_NULL, "mat_size", "input matrix is NULL"); return 0; } // errore: matrice non inizializzata
+	SLAP_SUCCESS();
 	return M->n_rows * M->n_cols;
 }
 

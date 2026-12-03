@@ -36,7 +36,7 @@ short mat_equal(const mat* m1, const mat* m2, TYPE tolerance)
 	if(m1==NULL || m2==NULL) return 0; // basta che uno e' nullo per dire che sono diversi
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)) return 0; // check dimensions
 	for(i=0; i<m1->n_rows*m1->n_cols; i++){
-		if(fabs(m1->data[i] - m2->data[i]) > tolerance) return 0; // ATTENZIONE!!! fabs mi sa che ritorna sempre double. per i long forse c'e' fabl (come fabf per float?)
+		if(SLAP_FABS(m1->data[i] - m2->data[i]) > tolerance) return 0; // ATTENZIONE!!! fabs mi sa che ritorna sempre double. per i long forse c'e' fabl (come fabf per float?)
 	}
 	return 1;
 }
@@ -90,6 +90,7 @@ int mat_transpose_r(mat* m)
 	/* Fast path for vectors: data is already contiguous */
 	if(m->n_rows==1 || m->n_cols==1){
 		old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
+		SLAP_SUCCESS();
 		return 1;
 	}
 	
@@ -104,7 +105,7 @@ int mat_transpose_r(mat* m)
 	free(m->data); // free the previous matrix
 	m->data = tmp; // set the new matrix data
 	old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
-	SLAP_SET_ERR(SLAP_OK); // nessun errore
+	SLAP_SUCCESS(); // nessun errore
 	return 1;
 	/* !!!!
 	la documentazione nel README dice che non alloca memoria quando in realta' alloca un array temporaneo!

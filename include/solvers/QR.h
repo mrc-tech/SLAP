@@ -156,7 +156,7 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 	unsigned int rows, cols, i, j;
 	TYPE sum;
 	
-	if(!qr || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if(!qr || !b || !qr->Q || !qr->R){ SLAP_FAIL(SLAP_ERR_NULL, "mat_solve_qr", "NULL QR decomposition or vector b"); return NULL; }
 	
 	rows = qr->Q->n_rows;
 	cols = qr->Q->n_cols;
@@ -180,6 +180,12 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 	
 	/* Backward substitution: R * x = Q^T * b */
 	for(i=cols; i-->0; ){
+		if(SLAP_FABS(qr->R->data[i * cols + i]) < SLAP_ALMOST_ZERO){
+			mat_free(x);
+			free(qtb);
+			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_qr", "R is singular");
+			return NULL;
+		}
 		sum = qtb[i];
 		for(j=i+1; j<cols; j++) sum -= qr->R->data[i * cols + j] * x->data[j];
 		x->data[i] = sum / qr->R->data[i * cols + i];

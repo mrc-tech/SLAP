@@ -153,6 +153,11 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	
 	/* Backward substitution: U * x = y */
 	for(i=n; i-->0; ) {
+		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+			mat_free(pb); mat_free(y); mat_free(x);
+			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_lup", "zero diagonal entry in U");
+			return NULL;
+		}
 		sum = y->data[i];
 		for(j=i+1; j<n; j++) sum -= lu->U->data[i*n+j] * x->data[j];
 		x->data[i] = sum / lu->U->data[i*n+i];
@@ -224,6 +229,13 @@ mat *solvebck_lu(const mat *U, const mat *b)
 
 
 
+mat *solve_lu(const mat_lup *lu, const mat *b)
+{
+	// A CHE SERVE QUESTA FUNZIONE? E' UN REFUSO?
+	// sarebbe meglio "mat_solve_lup" come nome
+	return mat_solve_lup(lu, b);
+}
+/* VECCHIA VERSIONE:
 mat *solve_lu(const mat_lup *lu, const mat* b)
 {
 	mat *Pb, *x, *y;
@@ -243,7 +255,7 @@ mat *solve_lu(const mat_lup *lu, const mat* b)
 	mat_free(y);
 	mat_free(Pb);
 	return x;
-}
+}*/
 
 
 

@@ -83,11 +83,7 @@
 
 
 
-#define MEM_CHECK(ptr) \
-	if (!(ptr)) { \
-		fprintf(stderr, "%s:%d NULL POINTER: %s n", __FILE__, __LINE__, (#ptr)); \
-		exit(-1); \
-	}
+
 
 
 #define SWAP(a,b) \
@@ -254,11 +250,12 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 	mat * m; // return matrix
 	unsigned int count;
 	
-	if(num_rows == 0 || num_cols == 0) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; } // errore: dimensioni errate
+	if(num_rows == 0 || num_cols == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_new", "dimensions must be > 0"); return NULL; } // errore: dimensioni errate
 	
 	/* Prevent size_t multiplication overflow (critical on 16-bit DOS) */
 	if(num_rows > ((unsigned int)-1) / num_cols){
-		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
+//		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
+		SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "rows * cols overflow");
 		/* Forse, invece di questi messaggi di errore generici, voglio mettere dei messaggi
 		piu' specifici: come ad esempio "mat_new: multiplcation overflow".
 		In questo modo capisco esattamente dove nel codice ha fallito.
@@ -266,23 +263,23 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 		return NULL;
 	}
 	count = num_rows * num_cols;
-	if (count > ((unsigned int)-1) / sizeof(TYPE)) { SLAP_SET_ERR(SLAP_ERR_OVERFLOW); return NULL; }
+	if(count > ((unsigned int)-1) / sizeof(TYPE)){ SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "byte size overflow"); return NULL; }
 	/* controlli che num_rows * num_cols non superi unsigned int, ma poi passi count * sizeof(TYPE) a calloc. 
 	Su Turbo C++ (16-bit) size_t arriva a 65535 byte: una matrice 90 x 90 di long double (8100 elementi, 81000 byte) 
 	supera il controllo, wrappa a 15464 byte e corrompe l'heap. */
 	
 	m = (mat*)malloc(sizeof(mat));
 //	MEM_CHECK(m);
-	if(!m){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione (INVECE DI MEM_CHECK?)
+	if(!m){ SLAP_FAIL(SLAP_ERR_MEM, "mat_new", "failed to allocate mat struct"); return NULL; } // controlla l'allocazione (INVECE DI MEM_CHECK?)
 	
 //	m->data = calloc(num_rows*num_cols, sizeof(*m->data));
 //	MEM_CHECK(m->data);
 	m->data = (TYPE*)calloc(count, sizeof(TYPE)); // allocate space for the data
-	if(!m->data) { free(m); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; } // controlla l'allocazione
+	if(!m->data) { free(m); SLAP_FAIL(SLAP_ERR_MEM, "mat_new", "failed to allocate matrix buffer"); return NULL; } // controlla l'allocazione
 	
 	m->n_rows = num_rows;
 	m->n_cols = num_cols;
-	SLAP_SET_ERR(SLAP_OK); // andato a buon fine
+	SLAP_SUCCESS(); // andato a buon fine
 	
 //	for(i=0; i<num_rows*num_cols; i++) m->data[i] = 0; // set to zero --- GIA' FATTO DA calloc ---
 //	if(SLAP_DEBUG) printf("mat_new\n"); // for memory allocation check
@@ -304,7 +301,8 @@ void mat_free(mat* matrix)
 
 SLAP_INLINE unsigned int mat_size(const mat* M)
 {
-	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
+	if(!M){ SLAP_FAIL(SLAP_ERR_NULL, "mat_size", "input matrix is NULL"); return 0; } // errore: matrice non inizializzata
+	SLAP_SUCCESS();
 	return M->n_rows * M->n_cols;
 }
 
@@ -312,7 +310,7 @@ SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col)
 {
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return (TYPE)0.0; } // errore: indici sbagliati
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return M->data[row*M->n_cols + col];  // row-major
 }
 
@@ -321,7 +319,7 @@ SLAP_INLINE int mat_set(const mat* M, unsigned int row, unsigned int col, TYPE v
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return 0; } // errore: indici sbagliati
 	M->data[row*M->n_cols + col] = val; // row-major
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return 1; // non ci sono stati errori
 }
 
@@ -335,7 +333,7 @@ mat* mat_init(unsigned int num_rows, unsigned int num_cols, TYPE data[])
 	if(!m){ return NULL; } // SENZA MESSAGGI DI ERRORE?????
 //	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
 	memcpy(m->data, data, num_rows*num_cols * sizeof(TYPE)); // copia la memoria
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -433,7 +431,7 @@ short mat_equal(const mat* m1, const mat* m2, TYPE tolerance)
 	if(m1==NULL || m2==NULL) return 0; // basta che uno e' nullo per dire che sono diversi
 	if((m1->n_rows != m2->n_rows) || (m1->n_cols != m2->n_cols)) return 0; // check dimensions
 	for(i=0; i<m1->n_rows*m1->n_cols; i++){
-		if(fabs(m1->data[i] - m2->data[i]) > tolerance) return 0; // ATTENZIONE!!! fabs mi sa che ritorna sempre double. per i long forse c'e' fabl (come fabf per float?)
+		if(SLAP_FABS(m1->data[i] - m2->data[i]) > tolerance) return 0; // ATTENZIONE!!! fabs mi sa che ritorna sempre double. per i long forse c'e' fabl (come fabf per float?)
 	}
 	return 1;
 }
@@ -487,6 +485,7 @@ int mat_transpose_r(mat* m)
 	/* Fast path for vectors: data is already contiguous */
 	if(m->n_rows==1 || m->n_cols==1){
 		old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
+		SLAP_SUCCESS();
 		return 1;
 	}
 	
@@ -501,7 +500,7 @@ int mat_transpose_r(mat* m)
 	free(m->data); // free the previous matrix
 	m->data = tmp; // set the new matrix data
 	old_rows = m->n_rows; m->n_rows = m->n_cols; m->n_cols = old_rows; // swap dimensions
-	SLAP_SET_ERR(SLAP_OK); // nessun errore
+	SLAP_SUCCESS(); // nessun errore
 	return 1;
 	/* !!!!
 	la documentazione nel README dice che non alloca memoria quando in realta' alloca un array temporaneo!
@@ -642,19 +641,25 @@ TYPE mat_trace(const mat *m)
 TYPE mat_l2norm(const mat* m)
 {
 	// L-2 norm (Euclidean)
-	unsigned int i;
+	unsigned int i, len;
 	TYPE sum = 0.0;
 	TYPE scale = (TYPE)0.0; // elemento piu' grande in assoluto
-	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
-	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_SET_ERR(SLAP_ERR_NOT_VECTOR); return (TYPE)-1.0; } // errore: only vectors
+	TYPE abs_val, ratio;
+	if(!m){SLAP_FAIL(SLAP_ERR_NULL, "mat_l2norm", "input vector is NULL"); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
+	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_FAIL(SLAP_ERR_NOT_VECTOR, "mat_l2norm", "expected row or column vector"); return (TYPE)-1.0; } // errore: only vectors
 //	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
 	/* accumulando direttamente sum += x[i] * x[i], un vettore con componenti intorno a 1e200 in double 
 	manda sum a INF anche se la norma e' finita. Scalando per il massimo elemento assoluto (scale), 
 	norm = scale * sqrt(sum((x[i]/scale)^2)), 
 	il calcolo diventa immune sia a overflow che a underflow. */
-	for(i=0; i<m->n_rows*m->n_cols; i++) if(fabs(m->data[i]) > scale) scale = fabs(m->data[i]); // scale = massimo del valore assoluto
-	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += (m->data[i]/scale) * (m->data[i]/scale); // valido per vettori riga e colonna
-	SLAP_SET_ERR(SLAP_OK);
+	len = m->n_rows * m->n_cols;
+	for(i=0; i<len; i++){
+		abs_val = SLAP_FABS(m->data[i]);
+		if(abs_val > scale) scale = abs_val;
+	}
+	if(scale==(TYPE)0.0){ SLAP_SUCCESS(); return (TYPE)0.0; } // vettore nullo
+	for(i=0; i<len; i++){ ratio = m->data[i]/scale; sum += ratio*ratio; } // valido per vettori riga e colonna
+	SLAP_SUCCESS();
 	return scale * sqrt(sum); // ATTENZIONE!!! sqrt mi sa che torna SEMPRE double, non TYPE...
 }
 
@@ -807,10 +812,14 @@ TYPE *mat_getrow_array(const mat *m, unsigned int row)
 mat* mat_get_diag(const mat *m)
 {
 	// returns the diagonal of the matrix m as a column vector
-	unsigned int N = MIN(m->n_rows,m->n_cols); // for non-square matrices
-	mat *d = mat_new(N,1); // column vector
-	unsigned int i;
+	unsigned int N, i;
+	mat *d;
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_get_diag", "input matrix is NULL"); return NULL; }
+	N = MIN(m->n_rows,m->n_cols); // for non-square matrices
+	d = mat_new(N, 1); // column vector
+	if(!d) return NULL;
 	for(i=0; i<N; i++) d->data[i] = m->data[i*m->n_cols+i];
+	SLAP_SUCCESS();
 	return d;
 }
 
@@ -818,8 +827,12 @@ mat* mat_new_diag(unsigned int n, TYPE data[])
 {
 	// create a square diagonal matrix
 	unsigned int i;
-	mat *m = mat_new(n,n); // square matrix
-	for (i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
+	mat *m;
+	if(!data){ SLAP_FAIL(SLAP_ERR_NULL, "mat_new_diag", "input array is NULL"); return NULL; }
+	m = mat_new(n,n); // square matrix
+	if(!m) return NULL;
+	for(i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -891,25 +904,23 @@ mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 	mat *m;
 	unsigned int i, j, k, offset;
 	unsigned int lrow, ncols;
-	if (N == 0) return NULL; // No matrices, nothing to return
+	
+	if (!marr) { SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "matrix array is NULL"); return NULL; }
+	if (N == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_cathor", "N must be > 0"); return NULL; } // No matrices, nothing to return
+	if (!marr[0]) { SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "element 0 is NULL"); return NULL; }
 	if (N == 1) return mat_copy(marr[0]); // no need for additional computations
     
 	// We calculate the total number of columns to know how to allocate memory for the resulting matrix:
 	lrow  = marr[0]->n_rows;
 	ncols = marr[0]->n_cols;
 	for(k=1; k<N; k++){
-		if (NULL == marr[k]){
-//			SLAP_ERROR(INCONSITENT_ARRAY, k, mnum);
-			return 0;
-		}
-		if (lrow != marr[k]->n_rows){
-//			SLAP_ERROR(CANNOT_CONCATENATE_H, lrow, marr[k]->num_rows);
-			return 0;
-		}
+		if(NULL == marr[k]){ SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "null matrix in array"); return NULL; }
+		if(lrow != marr[k]->n_rows){ SLAP_FAIL(SLAP_ERR_DIM, "mat_cathor", "row count mismatch"); return NULL; }
 		ncols += marr[k]->n_cols;
 	}
 	// allocate memory for the resulting matrix
 	m = mat_new(lrow, ncols);
+	if(!m) return NULL;
 	for(i=0; i<m->n_rows; i++){
 		k = 0;
 		offset = 0;
@@ -922,6 +933,7 @@ mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 		m->data[i*m->n_cols+j] = marr[k]->data[i*marr[k]->n_cols + j - offset];
 		}
 	}
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -932,33 +944,32 @@ mat* mat_catver(unsigned int N, mat **marr)
 	mat *res;
 	unsigned int numrows = 0;
 	unsigned int lcol, i, j, k, offset;
-	if(N == 0) return NULL;
-	if(N == 1) return mat_copy(marr[0]);
+	
+	if (!marr) { SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "matrix array is NULL"); return NULL; }
+	if (N == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_catver", "N must be > 0"); return NULL; }
+	if (!marr[0]) { SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "element 0 is NULL"); return NULL; }
+	if (N == 1) return mat_copy(marr[0]);
 	
 	lcol = marr[0]->n_cols;
 	for(i=0; i<N; i++){
-		if(marr[i] == 0){
-//			SLAP_FERROR(INCONSITENT_ARRAY, i, mnum);
-			return NULL;
-		}
-		if(lcol != marr[i]->n_cols){
-//			SLAP_FERROR(CANNOT_CONCATENATE_V,lcol,marr[i]->num_cols);
-			return NULL;
-		}
+		if(marr[i] == 0){ SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "null matrix in array"); return NULL; }
+		if(lcol != marr[i]->n_cols){ SLAP_FAIL(SLAP_ERR_DIM, "mat_catver", "column count mismatch"); return NULL; }
 		numrows += marr[i]->n_rows;
 	}
 	res = mat_new(numrows, lcol);
+	if (!res) return NULL;
 	for(j=0; j<res->n_cols; j++){
 		offset = 0;
 		k = 0;
 		for(i=0; i<res->n_rows; i++){
-			if(i - offset == marr[k]->n_rows){
+			if(i-offset == marr[k]->n_rows){
 				offset += marr[k]->n_rows;
 				k++;
 			}
 			res->data[i * res->n_cols + j] = marr[k]->data[(i-offset) * res->n_cols + j];
 		}
 	}
+	SLAP_SUCCESS();
 	return res;
 }
 
@@ -1111,9 +1122,13 @@ int mat_pivot_maxid(const mat *m, unsigned int col, unsigned int row)
 // Retrieves the matrix in Row Echelon form using Gauss Elimination (Row Echelon Form (REF))
 mat *mat_GaussJordan(const mat *m)
 {
-	mat *r = mat_copy(m);
+	mat *r;
 	unsigned int i=0, j=0, k;
 	int pivot;
+	
+	r = mat_copy(m)
+	if(!r) return NULL;
+	
 	while(j < r->n_cols && i < r->n_rows){
 		// Find the pivot - the first non-zero entry in the first column of the matrix
 		pivot = mat_pivot_maxid(r, j, i);
@@ -1125,7 +1140,7 @@ mat *mat_GaussJordan(const mat *m)
 		if(pivot != (int)i) mat_row_swap_r(r, i, pivot); // We interchange rows moving the pivot to the first row that doesn't have already a pivot in place
 		mat_row_smul_r(r, i, 1.0/r->data[i*r->n_cols+j]); // Multiply each element in the pivot row by the inverse of the pivot
 		for(k=i+1; k<r->n_rows; k++){
-			if(fabs(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
+			if(SLAP_FABS(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
 				mat_row_addrow_r(r, k, i, -(r->data[k*r->n_cols+j])); // We add multiplies of the pivot so every element on the column equals 0
 			}
 		}
@@ -1365,6 +1380,11 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	
 	/* Backward substitution: U * x = y */
 	for(i=n; i-->0; ) {
+		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+			mat_free(pb); mat_free(y); mat_free(x);
+			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_lup", "zero diagonal entry in U");
+			return NULL;
+		}
 		sum = y->data[i];
 		for(j=i+1; j<n; j++) sum -= lu->U->data[i*n+j] * x->data[j];
 		x->data[i] = sum / lu->U->data[i*n+i];
@@ -1436,6 +1456,13 @@ mat *solvebck_lu(const mat *U, const mat *b)
 
 
 
+mat *solve_lu(const mat_lup *lu, const mat *b)
+{
+	// A CHE SERVE QUESTA FUNZIONE? E' UN REFUSO?
+	// sarebbe meglio "mat_solve_lup" come nome
+	return mat_solve_lup(lu, b);
+}
+/* VECCHIA VERSIONE:
 mat *solve_lu(const mat_lup *lu, const mat* b)
 {
 	mat *Pb, *x, *y;
@@ -1455,7 +1482,7 @@ mat *solve_lu(const mat_lup *lu, const mat* b)
 	mat_free(y);
 	mat_free(Pb);
 	return x;
-}
+}*/
 
 
 
@@ -1482,7 +1509,10 @@ typedef struct _mat_qr {
 mat_qr* mat_qr_new(void)
 {
 	mat_qr *qr = (mat_qr*)malloc(sizeof(*qr));
-	MEM_CHECK(qr);
+	if(!qr){ SLAP_FAIL(SLAP_ERR_MEM, "mat_qr_new", "failed to allocate mat_qr"); return NULL; }
+	qr->Q = NULL;
+	qr->R = NULL;
+	SLAP_SUCCESS();
 	return qr;
 }
 
@@ -1619,7 +1649,7 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 	unsigned int rows, cols, i, j;
 	TYPE sum;
 	
-	if(!qr || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if(!qr || !b || !qr->Q || !qr->R){ SLAP_FAIL(SLAP_ERR_NULL, "mat_solve_qr", "NULL QR decomposition or vector b"); return NULL; }
 	
 	rows = qr->Q->n_rows;
 	cols = qr->Q->n_cols;
@@ -1643,6 +1673,12 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 	
 	/* Backward substitution: R * x = Q^T * b */
 	for(i=cols; i-->0; ){
+		if(SLAP_FABS(qr->R->data[i * cols + i]) < SLAP_ALMOST_ZERO){
+			mat_free(x);
+			free(qtb);
+			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_qr", "R is singular");
+			return NULL;
+		}
 		sum = qtb[i];
 		for(j=i+1; j<cols; j++) sum -= qr->R->data[i * cols + j] * x->data[j];
 		x->data[i] = sum / qr->R->data[i * cols + i];
@@ -1841,17 +1877,25 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	 * x e' il vettore "initial guess" (di solito inizializzato a zero) e 
 	 * conterra' il risultato finale.
 	 */
-	int n = A->n_rows;
+	int n;
 	int i, k, c, r;
-	int max_iter = n * 2; // Limite di sicurezza classico per CG
-	mat *x = mat_new(b->n_rows,1); // column vector (all zero)
+	int max_iter; // Limite di sicurezza classico per CG
+	mat *x, *rv, *p, *Ap; // column vector (all zero)
+	short converged = 0;
 	
 	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum;
-	TYPE norm_b = sqrt(mat_dot(b, b)); // Prima del ciclo calcola la norma di b
 	
-	mat *rv = mat_new(1, n); // Allocazioni iniziali (vengono fatte UNA SOLA VOLTA)
-	mat *p  = mat_new(1, n); // vettori riga sono piu' veloci in row-major
-	mat *Ap = mat_new(1, n); 
+	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
+	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }
+	
+	n = A->n_rows;
+	max_iter = n * 2;
+	
+	x  = mat_new(n, 1);
+	rv = mat_new(1, n); // Allocazioni iniziali (vengono fatte UNA SOLA VOLTA)
+	p  = mat_new(1, n); // vettori riga sono piu' veloci in row-major
+	Ap = mat_new(1, n); 
+	if(!x || !rv || !p || !Ap){ mat_free(x); mat_free(rv); mat_free(p); mat_free(Ap); return NULL; }
 	
 	// 1. Inizializzazione: r = b - A*x
 //	mat *Ax = mat_mul(A, x); // x e' zero. Quindi fa O(n^2) moltiplicazioni per zero e un'allocazione superflua
@@ -1864,47 +1908,62 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	memcpy(p->data,  b->data, n*sizeof(TYPE));
 	
 	r_dot_r = mat_dot(rv, rv); // Calcoliamo il prodotto scalare r^T * r iniziale
-	
-	if (norm_b == 0.0) norm_b = 1.0; // Evita divisioni per zero
+	norm_b  = SLAP_SQRT(r_dot_r); // Prima del ciclo calcola la norma di b
+	if(norm_b == (TYPE)0.0){
+		mat_free(rv);
+		mat_free(p);
+		mat_free(Ap);
+		SLAP_SUCCESS();
+		return x;
+	}
 	
 	// CICLO PRINCIPALE
 	for(k=0; k<max_iter; k++){
 		
-		if (sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF) break; // Condizione di uscita: il residuo e' abbastanza vicino a zero?
+		if(sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF){ converged = 1; break; } // Condizione di uscita: il residuo e' abbastanza vicino a zero?
 		// in questo caso SLAP_MIN_COEF e' usata come una tolleranza normalizzata
 		
 		// -----------------------------------------------------------
 		// CALCOLO DI Ap = A * p (INLINE E IN-PLACE)
 		// -----------------------------------------------------------
 		// Niente chiamate a funzione, niente malloc. Calcolo puro.
-		for(r = 0; r < n; r++) {
-			sum = 0.0;
-			for(c=0; c<n; c++) sum += A->data[r*A->n_cols+c] * p->data[c];
+		for(r=0; r<n; r++){
+			sum = (TYPE)0.0;
+			for(c=0; c<n; c++) sum += A->data[r*n+c] * p->data[c];
 			Ap->data[r] = sum; // Scriviamo nel vettore pre-allocato!
 		}
 		// -----------------------------------------------------------
 		
 		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
+		if(p_Ap_dot <= SLAP_ALMOST_ZERO){ // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
+			mat_free(x);
+			mat_free(rv);
+			mat_free(p);
+			mat_free(Ap);
+			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "matrix is not positive-definite");
+			return NULL;
+		}
+//		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break;
 		
-		
-		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break; // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
 		alpha = r_dot_r / p_Ap_dot; // alpha = (r^T * r) / (p^T * A * p)
 		
 		// AGGIORNAMENTO VETTORIALE INLINE
 		// Sostituisce mat_add, mat_sub, mat_scale risparmiando 4 allocazioni a ciclo!
-		for(i = 0; i < n; i++) {
+		for(i=0; i<n; i++){
 			x ->data[i] += alpha * p->data[i];  // x_{k+1} = x_k + alpha * p_k
 			rv->data[i] -= alpha * Ap->data[i]; // r_{k+1} = r_k - alpha * A * p_k
 		}
 		r_dot_r_new = mat_dot(rv, rv); // r_{k+1}^T * r_{k+1}
 		/* conviene spostare il controllo di convergenza subito dopo r_dot_r_new = mat_dot(rv, rv); 
 		per uscire prima di aggiornare beta e p quando il residuo e' gia' sotto soglia.*/
-		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
+		if(SLAP_SQRT(r_dot_r_new) / norm_b < SLAP_MIN_COEF){
+			converged = 1;
+			break;
+		}
 		
 		// AGGIORNAMENTO DIREZIONE INLINE
-		for(i = 0; i < n; i++) {
-			p->data[i] = rv->data[i] + beta * p->data[i]; // p_{k+1} = r_{k+1} + beta * p_k
-		}
+		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
+		for(i=0; i<n; i++) p->data[i] = rv->data[i] + beta * p->data[i]; // p_{k+1} = r_{k+1} + beta * p_k
 		r_dot_r = r_dot_r_new; // Prepariamo r_dot_r per il prossimo ciclo
 	}
 	
@@ -1912,6 +1971,9 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	mat_free(rv);
 	mat_free(p);
 	mat_free(Ap);
+	
+	if(!converged) SLAP_FAIL(SLAP_ERR_CONVERGENCE, "mat_conjgrad", "failed to converge within max_iter");
+	else SLAP_SUCCESS();
 	
 	return x;
 }
@@ -2797,11 +2859,10 @@ mat* mat_mul_cache1(const mat* m1, const mat* m2)
 	// cache optimization with loop interchanging
 	mat *m;
 	unsigned int r, c, i;
-	if(!(m1->n_cols == m2->n_rows)){
-//		SLAP_ERROR(CANNOT_MULTIPLY);
-		return NULL;
-	}
+	if(!m1 || !m2){ SLAP_FAIL(SLAP_ERR_NULL, "mat_mul_cache1", "m1 or m2 is NULL"); return NULL; }
+	if(m1->n_cols != m2->n_rows){ SLAP_FAIL(SLAP_ERR_DIM, "mat_mul_cache1", "incompatible dimensions"); return NULL; }
 	m = mat_new(m1->n_rows, m2->n_cols); // also set all values to zero
+	if(!m) return NULL;
 	for(r=0; r<m->n_rows; r++){
 		for(i=0; i<m1->n_cols; i++){ // swapped with the for below
 			for(c=0; c<m->n_cols; c++){
@@ -2809,7 +2870,7 @@ mat* mat_mul_cache1(const mat* m1, const mat* m2)
 			}
 		}
 	}
-	
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -2819,10 +2880,10 @@ int mat_mul_Hadamard_r(mat* A, mat* B)
 	// tensor inner product (element-wise)
 	// put the result into A (reference)
 	unsigned int i;
-	if((A->n_rows != B->n_rows) || (A->n_cols != B->n_cols)) return 0; // dimension of A and B must be the same
-	for(i=0; i<A->n_rows*A->n_cols; i++){
-		A->data[i] *= B->data[i];
-	}
+	if(!A || !B){ SLAP_FAIL(SLAP_ERR_NULL, "mat_mul_Hadamard_r", "A or B is NULL"); return 0; }
+	if((A->n_rows != B->n_rows) || (A->n_cols != B->n_cols)){ SLAP_FAIL(SLAP_ERR_DIM, "mat_mul_Hadamard_r", "dimension mismatch"); return 0; } // dimension of A and B must be the same
+	for(i=0; i<A->n_rows*A->n_cols; i++) A->data[i] *= B->data[i];
+	SLAP_SUCCESS();
 	return 1;
 }
 
@@ -3587,7 +3648,7 @@ TYPE mat_det(const mat *m)
 	for(i=0; i<lu->U->n_rows; i++)det *= lu->U->data[i * lu->U->n_cols + i];
 	
 	mat_lup_free(lu);
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return det;
 }
 
@@ -3728,17 +3789,16 @@ TYPE mat_norm_col(const mat *m)
 {
 	// matrix norm: max column sum
 	TYPE sum;
-	TYPE max = 0; // max sum
+	TYPE max = (TYPE)0.0; // max sum
 	unsigned int r, c;
 	
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_norm_col", "input matrix is NULL"); return (TYPE)-1.0; }
 	for(c=0; c<m->n_cols; c++){
-		sum = 0;
-		for(r=0; r<m->n_rows; r++){
-			sum += fabs(m->data[r*m->n_cols+c]);
-		}
+		sum = (TYPE)0.0;
+		for(r=0; r<m->n_rows; r++) sum += SLAP_FABS(m->data[r*m->n_cols+c]);
 		if(sum > max) max = sum; // update max
 	}
-	
+	SLAP_SUCCESS();
 	return max;
 }
 
@@ -3747,17 +3807,16 @@ TYPE mat_norm_row(const mat *m)
 {
 	// matrix norm: max row sum
 	TYPE sum;
-	TYPE max = 0; // max sum
+	TYPE max = (TYPE)0.0; // max sum
 	unsigned int r, c;
 	
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_norm_row", "input matrix is NULL"); return (TYPE)-1.0; }
 	for(r=0; r<m->n_rows; r++){
-		sum = 0;
-		for(c=0; c<m->n_cols; c++){
-			sum += fabs(m->data[r*m->n_cols+c]);
-		}
+		sum = (TYPE)0.0;
+		for(c=0; c<m->n_cols; c++) sum += SLAP_FABS(m->data[r*m->n_cols+c]);
 		if(sum > max) max = sum; // update max
 	}
-	
+	SLAP_SUCCESS();
 	return max;
 }
 
@@ -3772,12 +3831,21 @@ TYPE mat_norm_Frobenius(const mat *m)
 	Inoltre trasporre e moltiplicare costa $O(n^3)$ e due allocazioni, quando basta un ciclo 
 	lineare $O(n^2)$ su m->data senza allocare nulla.
 	*/
-	TYPE res;
-	mat *tmp = mat_transpose(m);
-	tmp = mat_mul(m,tmp);
-	res = mat_trace(tmp);
-	mat_free(tmp);
-	return res;
+	unsigned int i, total;
+	TYPE scale = (TYPE)0.0, sum = (TYPE)0.0, abs_val, ratio;
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_norm_Frobenius", "input matrix is NULL"); return (TYPE)-1.0; }
+	total = m->n_rows * m->n_cols;
+	for(i=0; i<total; i++){
+		abs_val = SLAP_FABS(m->data[i]);
+		if(abs_val > scale) scale = abs_val;
+	}
+	if(scale == (TYPE)0.0){ SLAP_SUCCESS(); return (TYPE)0.0; } // matrice nulla
+	for(i=0; i<total; i++){
+		ratio = m->data[i] / scale;
+		sum += ratio * ratio;
+	}
+	SLAP_SUCCESS();
+	return scale * SLAP_SQRT(sum);
 }
 
 // --- END: norm.h ---
@@ -3789,17 +3857,25 @@ TYPE mat_norm_Frobenius(const mat *m)
 mat* vec_prod(const mat *u, const mat *v) // CHIAMARE LA FUNZIONE "cross" ?????????????!!!!!!!!!!!!!
 {
 	mat* w;
-	if((u->n_rows != v->n_rows) || (u->n_cols != v->n_cols)) return NULL; // ERROR!! must be same size
-	if((u->n_rows != 1) && (u->n_cols != 1)) return NULL; // u must be a vector (at least one dimension have to be 1)
-	if((v->n_rows != 1) && (v->n_cols != 1)) return NULL; // v must be a vector (at least one dimension have to be 1)
-	if((mat_size(u) != 3) || (mat_size(v) != 3)) return NULL; // not big enough
-	if(u->n_rows > u->n_cols) w = mat_new(3,1); // row vector
-	else w = mat_new(1,3); // column vector
+//	if((u->n_rows != v->n_rows) || (u->n_cols != v->n_cols)) return NULL; // ERROR!! must be same size
+//	if((u->n_rows != 1) && (u->n_cols != 1)) return NULL; // u must be a vector (at least one dimension have to be 1)
+//	if((v->n_rows != 1) && (v->n_cols != 1)) return NULL; // v must be a vector (at least one dimension have to be 1)
+//	if((mat_size(u) != 3) || (mat_size(v) != 3)) return NULL; // not big enough
+//	if(u->n_rows > u->n_cols) w = mat_new(3,1); // row vector
+//	else w = mat_new(1,3); // column vector
+	
+	if(!u || !v) { SLAP_FAIL(SLAP_ERR_NULL, "vec_prod", "u or v is NULL"); return NULL; }
+	if((u->n_rows != 1 && u->n_cols != 1) || (v->n_rows != 1 && v->n_cols != 1)){ SLAP_FAIL(SLAP_ERR_NOT_VECTOR, "vec_prod", "inputs must be vectors"); return NULL; }
+	if(u->n_rows != v->n_rows || u->n_cols != v->n_cols || (u->n_rows * u->n_cols) != 3){ SLAP_FAIL(SLAP_ERR_DIM, "vec_prod", "vectors must have identical shape (3x1 or 1x3)"); return NULL; }
+
+	w = (u->n_rows > u->n_cols) ? mat_new(3, 1) : mat_new(1, 3); // row vector : column vector
+	if(!w) return NULL;
 	
 	w->data[0] = u->data[1]*v->data[2] - u->data[2]*v->data[1];
 	w->data[1] = u->data[2]*v->data[0] - u->data[0]*v->data[2];
 	w->data[2] = u->data[0]*v->data[1] - u->data[1]*v->data[0];
 	
+	SLAP_SUCCESS();
 	return w;
 }
 // --- END: vec_prod.h ---
@@ -5340,29 +5416,42 @@ mat* mat_fromfile(FILE *f)
 	mat *m;
 	unsigned int r, c;
 	unsigned int num_rows = 0, num_cols = 0;
-	fscanf(f, "%u", &num_rows);
-	fscanf(f, "%u", &num_cols);
-	/*
-	NON CONTROLLA IL VALORE TORNATO DA FSCANF!!!
-	*/
+	
+	if(!f){ SLAP_FAIL(SLAP_ERR_NULL, "mat_fromfile", "FILE pointer is NULL"); return NULL; }
+	if(fscanf(f, "%u %u", &num_rows, &num_cols) != 2){
+		SLAP_FAIL(SLAP_ERR_PARSE, "mat_fromfile", "failed to read matrix dimensions");
+		return NULL;
+	}
+	
 	m = mat_new(num_rows, num_cols);
-	if(m != NULL) for(r=0; r<m->n_rows; r++){
+	if(!m) return NULL;
+	
+	for(r=0; r<m->n_rows; r++){
 		for(c=0; c<m->n_cols; c++){
-			fscanf(f, SLAP_FORMAT, &m->data[r * m->n_cols + c]);
+			if (fscanf(f, SLAP_FORMAT, &m->data[r * m->n_cols + c]) != 1) {
+				mat_free(m);
+				SLAP_FAIL(SLAP_ERR_PARSE, "mat_fromfile", "unexpected EOF or invalid number");
+				return NULL;
+			}
 		}
 	}
+	
+	SLAP_SUCCESS();
 	return m;
 }
+
 
 mat* mat_fromfilename(const char *file)
 {
 	mat *m;
-	FILE *m_file = fopen(file, "r");
-	if (!m_file) {
-//		SLAP_FERROR(CANNOT_OPEN_FILE, file);
-		return NULL;
-	}
+	FILE *m_file;
+
+	if(!file){ SLAP_FAIL(SLAP_ERR_NULL, "mat_fromfilename", "filename is NULL"); return NULL; }
+	m_file = fopen(file, "r");
+	if(!m_file){ SLAP_FAIL(SLAP_ERR_IO, "mat_fromfilename", "cannot open file"); return NULL; }
+	
 	m = mat_fromfile(m_file);
+	
 	fclose(m_file);
 	return m;
 }

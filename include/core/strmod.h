@@ -148,6 +148,7 @@ mat* mat_new_diag(unsigned int n, TYPE data[])
 	mat *m;
 	if(!data){ SLAP_FAIL(SLAP_ERR_NULL, "mat_new_diag", "input array is NULL"); return NULL; }
 	m = mat_new(n,n); // square matrix
+	if(!m) return NULL;
 	for(i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
 	SLAP_SUCCESS();
 	return m;
@@ -237,6 +238,7 @@ mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 	}
 	// allocate memory for the resulting matrix
 	m = mat_new(lrow, ncols);
+	if(!m) return NULL;
 	for(i=0; i<m->n_rows; i++){
 		k = 0;
 		offset = 0;
