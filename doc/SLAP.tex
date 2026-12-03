@@ -634,7 +634,13 @@ $$ C_1 + C_2 n^\alpha $$
 dove, in questo caso, $\alpha = 2.37$. Il problema di questo algoritmo e' che il valore della costante $C_1$ e' talmente alto che il numero di operazioni risulta piccolo solo se $n$ e' gigantesco.
 
 
+\subsubsection{Strassen}
 
+Stabilità numerica: Strassen esegue più somme e sottrazioni rispetto a mat_mul, quindi accumula un errore di arrotondamento leggermente maggiore (soprattutto con matrici malcondizionate o con ordini di grandezza molto diversi). Per verificarne la correttezza rispetto a mat_mul, usa una tolleranza leggermente più ampia di SLAP_MIN_COEF (ad esempio 1e-9 su double per matrici $256 \times 256$).
+
+Taratura della soglia: su CPU moderne con -O2 o -O3, il punto di pareggio (SLAP_STRASSEN_THRESHOLD) cade di solito tra 64 e 128. Su sistemi con poca RAM o 16-bit DOS, conviene mantenerlo a 64 o usare direttamente mat_mul, dato che una singola allocazione su DOS è limitata a 64 KB.
+
+Rispetto a \texttt{mat\_mul}, che non alloca alcuna memoria ausiliaria oltre alla matrice risultato $C$, Strassen richiede da $\frac{2}{3} N^2$ a $1 N^2$ elementi extra nel caso migliore, fino a quasi $4 P^2$ elementi nel caso peggiore (matrici rettangolari o non divisibili che richiedono padding).
 
 
 \section{Functions}

@@ -154,7 +154,7 @@ void main()
 		- [ ] Definizione globale di slap_errno nell'header: int slap_errno = SLAP_OK; senza #ifdef SLAP_IMPLEMENTATION (insieme alle funzioni non-SLAP_INLINE) impedisce di includere SLAP.h in più di un file .c nello stesso progetto (errore di multiple definition al linker)
 - [ ] **BASIC OPERATIONS**
 	- [ ] multiplication
-		- [ ] Strassen
+		- [x] Strassen
 	- [ ] ...
 - [ ] **DECOMPOSITION**
 	- [ ] QR

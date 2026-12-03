@@ -13,7 +13,7 @@ int main()
 	
 	// int i, j;
 	mat *A, *tmp;
-	// mat *B,
+	mat *B, *C, *D;
 	mat *u, *v;
 	
 	printf("mat_transpose      : ");
@@ -44,9 +44,20 @@ int main()
 	if(mat_equal(mat_mul(mat_transpose(u),v),tmp,0)) printf("                   : passed\n"); else printf("                 NOT PASSED!!!\n");
 	
 	
+	printf("mat_mul_Strassen   : ");
+	A = mat_init(3,3, (double[]){1,2,3,4,5,6,7,8,9});
+	B = mat_init(3,3, (double[]){1,2,3,4,5,6,7,8,9});
+	C = mat_mul(A, B);
+	D = mat_mul_Strassen(A, B);
+	if(mat_equal(C,D, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("mat_mul_Winograd   : ");
+	D = mat_mul_Winograd(A, B);
+	if(mat_equal(C,D, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
 	
 	
 	mat_free(A); mat_free(tmp);
+	mat_free(C); mat_free(D);
 	// mat_free(B);
 	// printf("\npress a key to exit...");
 	// getch();

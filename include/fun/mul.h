@@ -34,3 +34,7 @@ int mat_mul_Hadamard_r(mat* A, mat* B)
 	}
 	return 1;
 }
+
+
+#include "mul_Strassen.h"
+
