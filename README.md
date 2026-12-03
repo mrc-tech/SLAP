@@ -145,7 +145,7 @@ void main()
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
-	- [ ] error handling <!-- Creerei una variabile globale int slap_errno; (simile allo standard errno del C) con una enum di codici di errore (SLAP_ERR_MEM, SLAP_ERR_DIM, SLAP_ERR_SINGULAR). Se una funzione fallisce, setta slap_errno e ritorna NULL. L'utente deciderà se e come crashare. -->
+	- [x] error handling
 	- [ ] `push_back()` like `vector<TYPE>` for vectors (column or row matrices)
 	- [ ] `__attribute__((cleanup(mat_free)))` prima della definizione delle matrici che devono auto-eliminarsi? (NON COMPATIBILE CON DOS)
 	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). *Mi pare che sia cosi'!*
@@ -153,7 +153,7 @@ void main()
 	- [ ] Mettere, con `SLAP_IMPLEMENTATION` l'implementazione delle funzioni separate dalle dichiarazioni? Non so come mai dovrei fare questa cosa... (vedere quello che mi aveva consigliato Gemini il 01/12/2026)
 		- [ ] Definizione globale di slap_errno nell'header: int slap_errno = SLAP_OK; senza #ifdef SLAP_IMPLEMENTATION (insieme alle funzioni non-SLAP_INLINE) impedisce di includere SLAP.h in più di un file .c nello stesso progetto (errore di multiple definition al linker)
 - [ ] **BASIC OPERATIONS**
-	- [ ] multiplication
+	- [x] multiplication
 		- [x] Strassen
 	- [ ] ...
 - [ ] **DECOMPOSITION**
@@ -170,26 +170,24 @@ void main()
 	- [ ] controllare la stabilità (e la velocità)
 	- [ ] LU decomposition
 		- [ ] use Cholesky factorialization for positive definite matrix to improve speed
-	- [ ] QR decomposition
-		- [ ] devo solamente implementare la routine che risolve il sistema
+	- [x] QR decomposition
+		- [x] devo solamente implementare la routine che risolve il sistema
 	- [ ] iterative algorithms (for large scale problems)
 		- [ ] Jacobi iterative method
 		- [ ] Gauss-Seidel iterative method
 		- [ ] Successive over Relaxation SOR method
 		- [ ] Bi-conjugate gradient
-	- [ ] Sparse solvers
-		- [ ] conjugate gradient?
-		- [ ] preconditioning?
 	- [ ] ...
 - [ ] **EIGEN**
 	- [ ] QR decomposition
 		- [ ] valori di default per tolleranza e massimo numero di iterazioni
 		- [ ] forma di Hessenberg per aumentare l'efficienza <!-- Prima di avviare il ciclo QR, usa Householder per ridurre la matrice originale in forma di Hessenberg superiore (zeri sotto la prima sotto-diagonale). Una matrice di Hessenberg conserva questa forma attraverso le iterazioni QR, abbassando il costo iterativo da O(n^4) a O(n^3) -->
 		- [ ] implicit QR algorithm? <!-- Se non implementi uno "Shift" (es. Wilkinson Shift), l'algoritmo QR standard potrebbe convergere così lentamente da sembrare bloccato. Sottraendo una costante sI prima di QR accelera enormemente la convergenza. -->
+		- [x] Valori di default per tolleranza/iterazioni e shift di Rayleigh in eigen_qr (eigen_qr.h)
 	- [x] inverse method
-	- [ ] subspace itereration
+	- [x] subspace itereration
 		- [x] test sugli autovalori
-		- [ ] il test sugli autovettori non passa al 100%
+		- [x] il test sugli autovettori non passa al 100%
 - [ ] **ADVANCED OPERATIONS**
 	- [ ] determinant
 		- [ ] Sviluppo di Laplace
@@ -225,13 +223,14 @@ void main()
 - [ ] **SPARSE**
 	- [ ] inizializzatore COO
 	- [x] core _CSR_
-	- [ ] Solver _CSR_
+	- [ ] solver _CSR_
 		- [x] Conjugate gradient
 		- [x] Gauss-Sidel
-		- [ ] eigen
-			- [x] Lanczos
-			- [ ] Arnoldi
-			- [ ] Metodo delle Potenze
+		- [ ] preconditioning?
+	- [ ] eigen
+		- [x] Lanczos
+		- [ ] Arnoldi
+		- [ ] Metodo delle Potenze
 	- [ ] core _BSR_
 	- [ ] moltiplicazione _BSR_
 	- [ ] Solver _BSR_

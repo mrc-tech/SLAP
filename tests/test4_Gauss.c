@@ -20,11 +20,11 @@ int main()
 //	mat_print(mat_ref(A)); printf("\n");
 	
 	
-	printf("mat_ref (zero)     : ");
+	printf("mat_ref (zero)       : ");
 	A = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
 	B = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
 	if(mat_equal(mat_ref(A),B,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("mat_ref (eye)      : ");
+	printf("mat_ref (eye)        : ");
 	if(mat_equal(mat_ref(mat_eye(3)),mat_eye(3),1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
 	

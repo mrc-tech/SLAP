@@ -49,17 +49,20 @@ int main()
 	v = mat_getcol(vecs, 0); // primo autovettore
 	C = mat_mul(A,v);
 	D = mat_scale(v,mat_get(B,0,0)); // primo autovalore
-	if(mat_equal(C,D,1.0e-8)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	if(mat_equal(C,D,1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	printf("                     : ");
 	v = mat_getcol(vecs, 1); // secondo autovettore
 	C = mat_mul(A,v);
 	D = mat_scale(v,mat_get(B,1,0)); // secondo autovalore
-	if(mat_equal(C,D,1.0e-3)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	if(mat_equal(C,D,1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	printf("                     : ");
 	v = mat_getcol(vecs, 2); // terzo autovettore
+	if(mat_equal(mat_mul(A,v),mat_scale(v,mat_get(B,2,0)),1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 //	mat_print(mat_mul(A,v));
 //	mat_print(mat_scale(v,mat_get(B,2,0)));
-	if(mat_equal(mat_mul(A,v),mat_scale(v,mat_get(B,2,0)),1.0e-4)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("                     : ");
+	v = mat_getcol(vecs, 3); // quarto autovettore
+	if(mat_equal(mat_mul(A,v),mat_scale(v,mat_get(B,3,0)),1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
 	
 	mat_free(A);

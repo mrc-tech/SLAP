@@ -17,10 +17,10 @@ int main()
 		if(i<3) matsp_set(A, i, i+1, -1.0);
 	}
 	
-	printf("matsp_conjgrad      : ");
+	printf("matsp_conjgrad       : ");
 	x = matsp_conjgrad(A, b, 0.0, 0); // risolve con il metodo del gradiente coniugato
 	if(mat_equal(x,soluzione,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("matsp_gauss_seidel  : ");
+	printf("matsp_gauss_seidel   : ");
 	x = matsp_gauss_seidel(A, b, 0.0, 0); // risolve con il metodo di Gauss-Sidel
 	if(mat_equal(mat_ref(mat_eye(3)),mat_eye(3),1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
@@ -29,7 +29,7 @@ int main()
 	// il metodo che aggiunge gli elementi dovrebbe testare anche se si immettono
 	// piu' dati rispetto alla capacita' cap
 	
-	printf("matsp_eigen_lanczos : ");
+	printf("matsp_eigen_lanczos  : ");
 	matsp *A_sp = matsp_new(10, 10, 30);
 	mat *eigvals = NULL;
 	mat *eigvecs = NULL;
@@ -42,7 +42,7 @@ int main()
 //	printf("%lf\n", mat_get(eigvals,0,0)); // primo autovalore numerico
 //	printf("%lf\n", 2 - 2*cos(10*PI/(10+1))); // primo autovalore analitico
 	if(fabs(mat_get(eigvals,0,0) - (2-2*cos(10*PI/(10+1))))<1.0e-10) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("                    : ");
+	printf("                     : ");
 	x = mat_getcol(eigvecs, 0); // ultimo autovettore
 	b = mat_new(10, 1); // autovettore analitico
 	for(i=0; i<10; i++) mat_set(b, i,0, sin((i+1.0)*10.0*PI/(10.0+1.0))); // ultimo (decimo) autovettore analitico
