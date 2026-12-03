@@ -130,6 +130,7 @@ void main()
 # ToDo
 <!--  v0.3-beta  to  v0.4-beta  -->
 - [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi)
+- [ ] mettere ifndef in SLAP.h, in maniera tale che non devo rifarlo per tutti i file header che includo all'interno?
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
 - [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
