@@ -314,23 +314,148 @@ mat* mat_mul_Strassen(const mat *m1, const mat *m2)
 // --------------------------------------------------------------------------------
 
 /*
-	Strassen-Winograd Matrix Multiplication (ANSI C89)
-	Schedule a 15 somme e 2 buffer temporanei per livello (< 2/3 N^2 workspace).
+	Strassen-Winograd Matrix Multiplication con Cache Blocking & Micro-Kernel 4x4
+	Standard: 100% ANSI C89
 	Dipende da: defs.h, datatype.h, basicops.h
 */
+
+/* Dimensione del blocco L1/L2 (deve essere multiplo di 4) */
+#ifndef SLAP_BLOCK_SIZE
+	#define SLAP_BLOCK_SIZE 64
+#endif
+
+/* Soglia di taglio per la ricorsione di Winograd */
 #ifndef SLAP_WINOGRAD_THRESHOLD
-	#define SLAP_WINOGRAD_THRESHOLD 64
+	#define SLAP_WINOGRAD_THRESHOLD 128
 #endif
 
 
-/* Caso base n x n cache-friendly (R -> I -> C) */
+/* Micro-kernel 4x4: accumula 16 elementi di C direttamente nei registri */
+static void slap_micro_kernel_4x4_(const TYPE *A, unsigned int lda,
+                                   const TYPE *B, unsigned int ldb,
+                                   TYPE *C, unsigned int ldc,
+                                   unsigned int k_len)
+{
+	unsigned int k;
+	const TYPE *b_row;
+	TYPE a0, a1, a2, a3;
+	TYPE b0, b1, b2, b3;
+	TYPE c00 = (TYPE)0.0, c01 = (TYPE)0.0, c02 = (TYPE)0.0, c03 = (TYPE)0.0;
+	TYPE c10 = (TYPE)0.0, c11 = (TYPE)0.0, c12 = (TYPE)0.0, c13 = (TYPE)0.0;
+	TYPE c20 = (TYPE)0.0, c21 = (TYPE)0.0, c22 = (TYPE)0.0, c23 = (TYPE)0.0;
+	TYPE c30 = (TYPE)0.0, c31 = (TYPE)0.0, c32 = (TYPE)0.0, c33 = (TYPE)0.0;
+
+	for (k = 0; k < k_len; k++) {
+		a0 = A[0 * lda + k];
+		a1 = A[1 * lda + k];
+		a2 = A[2 * lda + k];
+		a3 = A[3 * lda + k];
+
+		b_row = &B[k * ldb];
+		b0 = b_row[0];
+		b1 = b_row[1];
+		b2 = b_row[2];
+		b3 = b_row[3];
+
+		c00 += a0 * b0; c01 += a0 * b1; c02 += a0 * b2; c03 += a0 * b3;
+		c10 += a1 * b0; c11 += a1 * b1; c12 += a1 * b2; c13 += a1 * b3;
+		c20 += a2 * b0; c21 += a2 * b1; c22 += a2 * b2; c23 += a2 * b3;
+		c30 += a3 * b0; c31 += a3 * b1; c32 += a3 * b2; c33 += a3 * b3;
+	}
+
+	C[0 * ldc + 0] += c00; C[0 * ldc + 1] += c01; C[0 * ldc + 2] += c02; C[0 * ldc + 3] += c03;
+	C[1 * ldc + 0] += c10; C[1 * ldc + 1] += c11; C[1 * ldc + 2] += c12; C[1 * ldc + 3] += c13;
+	C[2 * ldc + 0] += c20; C[2 * ldc + 1] += c21; C[2 * ldc + 2] += c22; C[2 * ldc + 3] += c23;
+	C[3 * ldc + 0] += c30; C[3 * ldc + 1] += c31; C[3 * ldc + 2] += c32; C[3 * ldc + 3] += c33;
+}
+
+
+/* Nucleo GEMM con cache blocking (C deve essere gia' azzerata) */
+static void slap_blocked_gemm_(const TYPE *A, unsigned int lda,
+                               const TYPE *B, unsigned int ldb,
+                               TYPE *C, unsigned int ldc,
+                               unsigned int m, unsigned int k_dim, unsigned int p)
+{
+	unsigned int r0, c0, k0, r1, c1, k1, k_len;
+	unsigned int r, c, k, rr;
+	TYPE a_val, sum;
+
+	for (r0 = 0; r0 < m; r0 += SLAP_BLOCK_SIZE) {
+		r1 = MIN(r0 + SLAP_BLOCK_SIZE, m);
+		for (c0 = 0; c0 < p; c0 += SLAP_BLOCK_SIZE) {
+			c1 = MIN(c0 + SLAP_BLOCK_SIZE, p);
+			for (k0 = 0; k0 < k_dim; k0 += SLAP_BLOCK_SIZE) {
+				k1 = MIN(k0 + SLAP_BLOCK_SIZE, k_dim);
+				k_len = k1 - k0;
+
+				/* Blocchi interni 4x4 nei registri */
+				for (r = r0; r + 4 <= r1; r += 4) {
+					for (c = c0; c + 4 <= c1; c += 4) {
+						slap_micro_kernel_4x4_(
+							&A[r * lda + k0], lda,
+							&B[k0 * ldb + c], ldb,
+							&C[r * ldc + c],  ldc,
+							k_len
+						);
+					}
+					/* Colonne residue (< 4) */
+					for (; c < c1; c++) {
+						for (rr = r; rr < r + 4; rr++) {
+							sum = (TYPE)0.0;
+							for (k = k0; k < k1; k++) {
+								sum += A[rr * lda + k] * B[k * ldb + c];
+							}
+							C[rr * ldc + c] += sum;
+						}
+					}
+				}
+
+				/* Righe residue (< 4) */
+				for (; r < r1; r++) {
+					for (k = k0; k < k1; k++) {
+						a_val = A[r * lda + k];
+						for (c = c0; c < c1; c++) {
+							C[r * ldc + c] += a_val * B[k * ldb + c];
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+
+/*
+ * Moltiplicazione matriciale con Cache Blocking e Micro-Kernel 4x4.
+ * Zero allocazioni ausiliarie oltre alla matrice risultato.
+ */
+mat* mat_mul_blocked(const mat *m1, const mat *m2)
+{
+	mat *C;
+
+	if (!m1 || !m2) { SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if (m1->n_cols != m2->n_rows) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+
+	C = mat_new(m1->n_rows, m2->n_cols); /* calloc azzera gia' C */
+	if (!C) return NULL;
+
+	slap_blocked_gemm_(m1->data, m1->n_cols,
+	                   m2->data, m2->n_cols,
+	                   C->data,  C->n_cols,
+	                   m1->n_rows, m1->n_cols, m2->n_cols);
+
+	SLAP_SET_ERR(SLAP_OK);
+	return C;
+}
+
+
+/* Caso base n x n per la ricorsione di Winograd */
 static void slap_wino_base_(const TYPE *A, unsigned int lda,
                             const TYPE *B, unsigned int ldb,
                             TYPE *C, unsigned int ldc,
                             unsigned int n)
 {
-	unsigned int r, i, c;
-	TYPE a_val;
+	unsigned int r, c;
 
 	for (r = 0; r < n; r++) {
 		for (c = 0; c < n; c++) {
@@ -338,15 +463,7 @@ static void slap_wino_base_(const TYPE *A, unsigned int lda,
 		}
 	}
 
-	for (r = 0; r < n; r++) {
-		for (i = 0; i < n; i++) {
-			a_val = A[r * lda + i];
-			if (SLAP_FABS(a_val) < SLAP_ALMOST_ZERO) continue;
-			for (c = 0; c < n; c++) {
-				C[r * ldc + c] += a_val * B[i * ldb + c];
-			}
-		}
-	}
+	slap_blocked_gemm_(A, lda, B, ldb, C, ldc, n, n, n);
 }
 
 
@@ -403,7 +520,7 @@ static void slap_wblk_acc_sub_(TYPE *D, unsigned int ldd,
 	}
 }
 
-/* D = S - D (sottrazione inversa in-place) */
+/* D = S - D */
 static void slap_wblk_rsub_(TYPE *D, unsigned int ldd,
                             const TYPE *S, unsigned int lds,
                             unsigned int n)
@@ -419,7 +536,6 @@ static void slap_wblk_rsub_(TYPE *D, unsigned int ldd,
 
 /*
  * Nucleo ricorsivo di Strassen-Winograd (15 somme, 0 copie, 2 buffer/livello).
- * work deve puntare a un buffer di almeno (2/3) * n^2 elementi TYPE.
  */
 static void slap_winograd_rec_(const TYPE *A, unsigned int lda,
                                const TYPE *B, unsigned int ldb,
@@ -486,14 +602,14 @@ static void slap_winograd_rec_(const TYPE *A, unsigned int lda,
 	slap_winograd_rec_(A11, lda, B11, ldb, W2, h, h, next_work);
 
 	/* 7) Ricombinazione in-place */
-	slap_wblk_acc_add_(C12, ldc, W2,  h,   h); /* C12 = T1 = P1 + P2 */
-	slap_wblk_acc_add_(C21, ldc, C12, ldc, h); /* C21 = T2 = T1 + P4 */
-	slap_wblk_acc_add_(C12, ldc, C22, ldc, h); /* C12 = T1 + P5 */
-	slap_wblk_acc_add_(C12, ldc, C11, ldc, h); /* C12 = T1 + P5 + P6 (finale) */
-	slap_wblk_acc_add_(C22, ldc, C21, ldc, h); /* C22 = T2 + P5      (finale) */
-	slap_wblk_acc_sub_(C21, ldc, W1,  h,   h); /* C21 = T2 - P7      (finale) */
+	slap_wblk_acc_add_(C12, ldc, W2,  h,   h);
+	slap_wblk_acc_add_(C21, ldc, C12, ldc, h);
+	slap_wblk_acc_add_(C12, ldc, C22, ldc, h);
+	slap_wblk_acc_add_(C12, ldc, C11, ldc, h);
+	slap_wblk_acc_add_(C22, ldc, C21, ldc, h);
+	slap_wblk_acc_sub_(C21, ldc, W1,  h,   h);
 
-	/* 8) C11 = P3 = A12 * B21, poi C11 += P2 (finale) */
+	/* 8) C11 = P3 = A12 * B21, poi C11 += P2 */
 	slap_winograd_rec_(A12, lda, B21, ldb, C11, ldc, h, next_work);
 	slap_wblk_acc_add_(C11, ldc, W2, h, h);
 }
@@ -518,8 +634,7 @@ static unsigned int slap_wino_padded_size_(unsigned int max_dim)
 
 
 /*
- * Moltiplicazione matriciale con variante Strassen-Winograd: C = m1 * m2.
- * Supporta matrici di dimensioni arbitrarie (quadrate, rettangolari, dispari).
+ * Moltiplicazione matriciale ibrida Strassen-Winograd + Micro-Kernel 4x4.
  */
 mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 {
@@ -530,6 +645,9 @@ mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 	if (!m1 || !m2) { SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	if (m1->n_cols != m2->n_rows) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 
+#ifdef SLAP_DOS
+	return mat_mul_blocked(m1, m2);
+#else
 	m = m1->n_rows;
 	k = m1->n_cols;
 	p = m2->n_cols;
@@ -537,7 +655,7 @@ mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 	if (m <= SLAP_WINOGRAD_THRESHOLD ||
 	    k <= SLAP_WINOGRAD_THRESHOLD ||
 	    p <= SLAP_WINOGRAD_THRESHOLD) {
-		return mat_mul(m1, m2);
+		return mat_mul_blocked(m1, m2);
 	}
 
 	max_dim = MAX(m, MAX(k, p));
@@ -552,9 +670,7 @@ mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 		return NULL;
 	}
 
-	/* (2/3) * padded_sq calcolato senza rischio di overflow intermedio */
 	work_elems = (padded_sq / 3) * 2 + 2;
-
 	work = (TYPE *)malloc(work_elems * sizeof(TYPE));
 	if (!work) {
 		SLAP_SET_ERR(SLAP_ERR_MEM);
@@ -614,6 +730,7 @@ mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 	free(Cp);
 	SLAP_SET_ERR(SLAP_OK);
 	return C;
+#endif
 }
 
 
