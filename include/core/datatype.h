@@ -36,6 +36,7 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 	/* Prevent size_t multiplication overflow (critical on 16-bit DOS) */
 	if(num_rows > ((unsigned int)-1) / num_cols){
 		SLAP_SET_ERR(SLAP_ERR_OVERFLOW);
+//		SLAP_FAIL(SLAP_ERR_OVERFLOW, "mat_new", "overflow");
 		/* Forse, invece di questi messaggi di errore generici, voglio mettere dei messaggi
 		piu' specifici: come ad esempio "mat_new: multiplcation overflow".
 		In questo modo capisco esattamente dove nel codice ha fallito.
@@ -59,7 +60,7 @@ mat* mat_new(unsigned int num_rows, unsigned int num_cols)
 	
 	m->n_rows = num_rows;
 	m->n_cols = num_cols;
-	SLAP_SET_ERR(SLAP_OK); // andato a buon fine
+	SLAP_SUCCESS(); // andato a buon fine
 	
 //	for(i=0; i<num_rows*num_cols; i++) m->data[i] = 0; // set to zero --- GIA' FATTO DA calloc ---
 //	if(SLAP_DEBUG) printf("mat_new\n"); // for memory allocation check
@@ -89,7 +90,7 @@ SLAP_INLINE TYPE mat_get(const mat* M, unsigned int row, unsigned int col)
 {
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return (TYPE)0.0; } // errore: indici sbagliati
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return M->data[row*M->n_cols + col];  // row-major
 }
 
@@ -98,7 +99,7 @@ SLAP_INLINE int mat_set(const mat* M, unsigned int row, unsigned int col, TYPE v
 	if(!M){ SLAP_SET_ERR(SLAP_ERR_NULL); return 0; } // errore: matrice non inizializzata
 	if(row>=M->n_rows || col>=M->n_cols){ SLAP_SET_ERR(SLAP_ERR_INDEX); return 0; } // errore: indici sbagliati
 	M->data[row*M->n_cols + col] = val; // row-major
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return 1; // non ci sono stati errori
 }
 
@@ -112,7 +113,7 @@ mat* mat_init(unsigned int num_rows, unsigned int num_cols, TYPE data[])
 	if(!m){ return NULL; } // SENZA MESSAGGI DI ERRORE?????
 //	for(i=0; i<num_rows*num_cols; i++) m->data[i] = data[i];
 	memcpy(m->data, data, num_rows*num_cols * sizeof(TYPE)); // copia la memoria
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return m;
 }
 

@@ -130,10 +130,14 @@ TYPE *mat_getrow_array(const mat *m, unsigned int row)
 mat* mat_get_diag(const mat *m)
 {
 	// returns the diagonal of the matrix m as a column vector
-	unsigned int N = MIN(m->n_rows,m->n_cols); // for non-square matrices
-	mat *d = mat_new(N,1); // column vector
-	unsigned int i;
+	unsigned int N, i;
+	mat *d;
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_get_diag", "input matrix is NULL"); return NULL; }
+	N = MIN(m->n_rows,m->n_cols); // for non-square matrices
+	d = mat_new(N, 1); // column vector
+	if(!d) return NULL;
 	for(i=0; i<N; i++) d->data[i] = m->data[i*m->n_cols+i];
+	SLAP_SUCCESS();
 	return d;
 }
 
@@ -141,8 +145,11 @@ mat* mat_new_diag(unsigned int n, TYPE data[])
 {
 	// create a square diagonal matrix
 	unsigned int i;
-	mat *m = mat_new(n,n); // square matrix
-	for (i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
+	mat *m;
+	if(!data){ SLAP_FAIL(SLAP_ERR_NULL, "mat_new_diag", "input array is NULL"); return NULL; }
+	m = mat_new(n,n); // square matrix
+	for(i=0; i<n; i++) m->data[i * m->n_cols + i] = data[i];
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -214,21 +221,18 @@ mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 	mat *m;
 	unsigned int i, j, k, offset;
 	unsigned int lrow, ncols;
-	if (N == 0) return NULL; // No matrices, nothing to return
+	
+	if (!marr) { SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "matrix array is NULL"); return NULL; }
+	if (N == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_cathor", "N must be > 0"); return NULL; } // No matrices, nothing to return
+	if (!marr[0]) { SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "element 0 is NULL"); return NULL; }
 	if (N == 1) return mat_copy(marr[0]); // no need for additional computations
     
 	// We calculate the total number of columns to know how to allocate memory for the resulting matrix:
 	lrow  = marr[0]->n_rows;
 	ncols = marr[0]->n_cols;
 	for(k=1; k<N; k++){
-		if (NULL == marr[k]){
-//			SLAP_ERROR(INCONSITENT_ARRAY, k, mnum);
-			return 0;
-		}
-		if (lrow != marr[k]->n_rows){
-//			SLAP_ERROR(CANNOT_CONCATENATE_H, lrow, marr[k]->num_rows);
-			return 0;
-		}
+		if(NULL == marr[k]){ SLAP_FAIL(SLAP_ERR_NULL, "mat_cathor", "null matrix in array"); return NULL; }
+		if(lrow != marr[k]->n_rows){ SLAP_FAIL(SLAP_ERR_DIM, "mat_cathor", "row count mismatch"); return NULL; }
 		ncols += marr[k]->n_cols;
 	}
 	// allocate memory for the resulting matrix
@@ -245,6 +249,7 @@ mat* mat_cathor(unsigned int N, mat **marr) // NON VERIFICATO!!!!!!
 		m->data[i*m->n_cols+j] = marr[k]->data[i*marr[k]->n_cols + j - offset];
 		}
 	}
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -255,33 +260,32 @@ mat* mat_catver(unsigned int N, mat **marr)
 	mat *res;
 	unsigned int numrows = 0;
 	unsigned int lcol, i, j, k, offset;
-	if(N == 0) return NULL;
-	if(N == 1) return mat_copy(marr[0]);
+	
+	if (!marr) { SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "matrix array is NULL"); return NULL; }
+	if (N == 0) { SLAP_FAIL(SLAP_ERR_DIM, "mat_catver", "N must be > 0"); return NULL; }
+	if (!marr[0]) { SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "element 0 is NULL"); return NULL; }
+	if (N == 1) return mat_copy(marr[0]);
 	
 	lcol = marr[0]->n_cols;
 	for(i=0; i<N; i++){
-		if(marr[i] == 0){
-//			SLAP_FERROR(INCONSITENT_ARRAY, i, mnum);
-			return NULL;
-		}
-		if(lcol != marr[i]->n_cols){
-//			SLAP_FERROR(CANNOT_CONCATENATE_V,lcol,marr[i]->num_cols);
-			return NULL;
-		}
+		if(marr[i] == 0){ SLAP_FAIL(SLAP_ERR_NULL, "mat_catver", "null matrix in array"); return NULL; }
+		if(lcol != marr[i]->n_cols){ SLAP_FAIL(SLAP_ERR_DIM, "mat_catver", "column count mismatch"); return NULL; }
 		numrows += marr[i]->n_rows;
 	}
 	res = mat_new(numrows, lcol);
+	if (!res) return NULL;
 	for(j=0; j<res->n_cols; j++){
 		offset = 0;
 		k = 0;
 		for(i=0; i<res->n_rows; i++){
-			if(i - offset == marr[k]->n_rows){
+			if(i-offset == marr[k]->n_rows){
 				offset += marr[k]->n_rows;
 				k++;
 			}
 			res->data[i * res->n_cols + j] = marr[k]->data[(i-offset) * res->n_cols + j];
 		}
 	}
+	SLAP_SUCCESS();
 	return res;
 }
 

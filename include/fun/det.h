@@ -14,7 +14,7 @@ TYPE mat_det(const mat *m)
 	for(i=0; i<lu->U->n_rows; i++)det *= lu->U->data[i * lu->U->n_cols + i];
 	
 	mat_lup_free(lu);
-	SLAP_SET_ERR(SLAP_OK);
+	SLAP_SUCCESS();
 	return det;
 }
 
@@ -29,14 +29,15 @@ TYPE mat_det_Chol(const mat *m)
 	TYPE prod = (TYPE)1.0;
 	mat *L;
 
-	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; }
+	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_det_Chol", "input matrix is NULL"); return (TYPE)0.0; }
 	L = mat_chol_solve(m);
-	if(!L){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)0.0; } // forse ridondante come controllo...
+	if(!L) return (TYPE)0.0; /* Se mat_chol_solve fallisce, conserva il codice e il messaggio originali */
 
 	n = L->n_rows;
 	for(i=0; i<n; i++) prod *= L->data[i * n + i]; // prodotto degli elementi della diagonale
-
-	SLAP_SET_ERR(SLAP_OK);
+	
+	mat_free(L); /* Evita il memory leak */
+	SLAP_SUCCESS();
 	return prod * prod;
 }
 

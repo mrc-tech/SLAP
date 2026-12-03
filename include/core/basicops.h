@@ -245,19 +245,25 @@ TYPE mat_trace(const mat *m)
 TYPE mat_l2norm(const mat* m)
 {
 	// L-2 norm (Euclidean)
-	unsigned int i;
+	unsigned int i, len;
 	TYPE sum = 0.0;
 	TYPE scale = (TYPE)0.0; // elemento piu' grande in assoluto
-	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
-	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_SET_ERR(SLAP_ERR_NOT_VECTOR); return (TYPE)-1.0; } // errore: only vectors
+	TYPE abs_val, ratio;
+	if(!m){SLAP_FAIL(SLAP_ERR_NULL, "mat_l2norm", "input vector is NULL"); return (TYPE)-1.0; } // QUA TORNA -1!!! (perche' la norma e' sempre positiva?)
+	if(m->n_cols != 1 && m->n_rows != 1){ SLAP_FAIL(SLAP_ERR_NOT_VECTOR, "mat_l2norm", "expected row or column vector"); return (TYPE)-1.0; } // errore: only vectors
 //	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += m->data[i] * m->data[i];
 	/* accumulando direttamente sum += x[i] * x[i], un vettore con componenti intorno a 1e200 in double 
 	manda sum a INF anche se la norma e' finita. Scalando per il massimo elemento assoluto (scale), 
 	norm = scale * sqrt(sum((x[i]/scale)^2)), 
 	il calcolo diventa immune sia a overflow che a underflow. */
-	for(i=0; i<m->n_rows*m->n_cols; i++) if(fabs(m->data[i]) > scale) scale = fabs(m->data[i]); // scale = massimo del valore assoluto
-	for(i=0; i<MAX(m->n_rows,m->n_cols); i++) sum += (m->data[i]/scale) * (m->data[i]/scale); // valido per vettori riga e colonna
-	SLAP_SET_ERR(SLAP_OK);
+	len = m->n_rows * m->n_cols;
+	for(i=0; i<len; i++){
+		abs_val = SLAP_FABS(m->data[i]);
+		if(abs_val > scale) scale = abs_val;
+	}
+	if(scale==(TYPE)0.0){ SLAP_SUCCESS(); return (TYPE)0.0; } // vettore nullo
+	for(i=0; i<len; i++){ ratio = m->data[i]/scale; sum += ratio*ratio; } // valido per vettori riga e colonna
+	SLAP_SUCCESS();
 	return scale * sqrt(sum); // ATTENZIONE!!! sqrt mi sa che torna SEMPRE double, non TYPE...
 }
 

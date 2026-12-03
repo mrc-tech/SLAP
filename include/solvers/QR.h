@@ -16,7 +16,10 @@ typedef struct _mat_qr {
 mat_qr* mat_qr_new(void)
 {
 	mat_qr *qr = (mat_qr*)malloc(sizeof(*qr));
-	MEM_CHECK(qr);
+	if(!qr){ SLAP_FAIL(SLAP_ERR_MEM, "mat_qr_new", "failed to allocate mat_qr"); return NULL; }
+	qr->Q = NULL;
+	qr->R = NULL;
+	SLAP_SUCCESS();
 	return qr;
 }
 
