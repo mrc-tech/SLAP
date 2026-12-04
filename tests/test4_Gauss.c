@@ -1,7 +1,6 @@
-#include <stdio.h>
-
 #include "../include/SLAP.h" // Simple Linear Algebra Package
 
+#define OUTPUT_FORMAT "%-30s : "
 
 int main()
 {
@@ -20,11 +19,11 @@ int main()
 //	mat_print(mat_ref(A)); printf("\n");
 	
 	
-	printf("%-25s : ", "mat_ref (zero)");
+	printf(OUTPUT_FORMAT, "mat_ref (zero)");
 	A = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
 	B = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
 	if(mat_equal(mat_ref(A),B,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("%-25s : ", "mat_ref (eye)");
+	printf(OUTPUT_FORMAT, "mat_ref (eye)");
 	if(mat_equal(mat_ref(mat_eye(3)),mat_eye(3),1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
 	

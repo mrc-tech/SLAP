@@ -54,6 +54,20 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 		return x;
 	}
 	
+	/* controllo rapido $O(n)$ prima del ciclo per scartare subito matrici con elementi
+	diagonali $\le 0$ (condizione necessaria affinché una matrice sia SPD) */
+//	for(i=0; i<n; i++){
+//		if(A->data[i*n + i] <= SLAP_MIN_COEF){
+//			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "non-positive diagonal entry");
+//			return NULL;
+//		}
+//	}
+	// controllo costoso (ma funziona "sicuramente"):
+	if(!mat_is_spd(A)){
+		SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "non-positive diagonal entry");
+		return NULL;
+	}
+	
 	// CICLO PRINCIPALE
 	for(k=0; k<max_iter; k++){
 		

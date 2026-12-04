@@ -1305,6 +1305,7 @@ mat_lup* mat_lup_solve(const mat *m)
 	mat_lup *lu;
 	unsigned int n, i, j, k, pivot_row;
 	TYPE max_val, val, factor;
+	TYPE norm_A, sing_tol;
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	if(m->n_rows != m->n_cols){
 //		SLAP_ERROR(CANNOT_LU_MATRIX_SQUARE, m->num_rows, m-> num_cols);
@@ -1322,6 +1323,11 @@ mat_lup* mat_lup_solve(const mat *m)
 	lu->num_permutations = 0;
 	if(!lu->L || !lu->U || !lu->P){ mat_lup_free(lu); return NULL; }
 	
+	/* Prima del ciclo for(k=0; ...), calcola il massimo elemento assoluto di m (norma infinito/max) */
+	norm_A = (TYPE)0.0;
+	for(i=0; i<n*n; i++){ val = SLAP_FABS(m->data[i]); if(val>norm_A) norm_A = val; }
+	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	
 	for(k=0; k<m->n_cols; k++){
 		/* Partial pivoting */
 		// Retrieves the row with the biggest element for column (k)
@@ -1331,7 +1337,8 @@ mat_lup* mat_lup_solve(const mat *m)
 			val = fabs(lu->U->data[i * n + k]); // ATTENZIONE A FABS
 			if(val > max_val){ max_val = val; pivot_row = i; }
 		}
-		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
+//		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
+		if(max_val < sing_tol){ // verifica se la matrice e' singolare
 //			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
 			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
 			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
@@ -1362,6 +1369,7 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	mat *pb, *y, *x;
 	unsigned int n, i, j;
 	TYPE sum;
+	TYPE norm_A, sing_tol, val;
 	
 	if(!lu || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	n = lu->U->n_rows;
@@ -1379,9 +1387,15 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 		y->data[i] = sum;
 	}
 	
+	/* calcola il massimo elemento assoluto di m (norma infinito/max) */
+	norm_A = (TYPE)0.0;
+	for(i=0; i<n*n; i++){ val = SLAP_FABS(lu->U->data[i]); if(val>norm_A) norm_A = val; }
+	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	
 	/* Backward substitution: U * x = y */
 	for(i=n; i-->0; ) {
-		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+//		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+		if(SLAP_FABS(lu->U->data[i*n+i]) < sing_tol){
 			mat_free(pb); mat_free(y); mat_free(x);
 			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_lup", "zero diagonal entry in U");
 			return NULL;
@@ -1585,7 +1599,8 @@ mat_qr* mat_qr_solve(const mat *m)
 	// R e' una matrice triangolare superiore.
 	// Nota: idealmente R per una decomposizione "thin" e' di dimensioni (n_cols x n_cols).
 	// Mantengo le dimensioni originali per non rompere il resto del tuo codice.
-	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
+//	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
+	qr->R = mat_new(cols, cols); // NEI CALCOLI SUCCESSIVI ASSUME R QUADRATA, MA SARA' CORRETTO?????
 	if(!qr->Q || !qr->R){ mat_qr_free(qr); return NULL; }
 	
 	// Modified Gram-Schmidt (MGS) Algorithm
@@ -1862,155 +1877,6 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 
 #endif /* SLAP_CHOLESKY */
 // --- END: Cholesky.h ---
-// --- BEGIN: conjgrad.h ---
-/*
-	Conjugate gradient solver
-*/
-#ifndef SLAP_CONJ_GRAD
-#define SLAP_CONJ_GRAD
-
-SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
-
-
-mat* mat_conjgrad(const mat *A, const mat *b)
-{
-	/* * Risolve il sistema lineare Ax = b usando il Gradiente Coniugato.
-	 * A deve essere Simmetrica e Definita Positiva.
-	 * x e' il vettore "initial guess" (di solito inizializzato a zero) e 
-	 * conterra' il risultato finale.
-	 */
-	int n;
-	int i, k, c, r;
-	int max_iter; // Limite di sicurezza classico per CG
-	mat *x, *rv, *p, *Ap; // column vector (all zero)
-	short converged = 0;
-	
-	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
-	
-	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
-	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }
-	
-	n = A->n_rows;
-	max_iter = n * 2;
-	
-	x  = mat_new(n, 1);
-	rv = mat_new(1, n); // Allocazioni iniziali (vengono fatte UNA SOLA VOLTA)
-	p  = mat_new(1, n); // vettori riga sono piu' veloci in row-major
-	Ap = mat_new(1, n); 
-	if(!x || !rv || !p || !Ap){ mat_free(x); mat_free(rv); mat_free(p); mat_free(Ap); return NULL; }
-	
-	// 1. Inizializzazione: r = b - A*x
-//	mat *Ax = mat_mul(A, x); // x e' zero. Quindi fa O(n^2) moltiplicazioni per zero e un'allocazione superflua
-//	for(i = 0; i < n; i++) {
-//		rv->data[i] = b->data[i] - Ax->data[i];
-//		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 e' uguale al residuo r_0
-//	}
-//	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
-	memcpy(rv->data, b->data, n*sizeof(TYPE));
-	memcpy(p->data,  b->data, n*sizeof(TYPE));
-	
-	r_dot_r = mat_dot(rv, rv); // Calcoliamo il prodotto scalare r^T * r iniziale
-	norm_b  = SLAP_SQRT(r_dot_r); // Prima del ciclo calcola la norma di b
-	if(norm_b == (TYPE)0.0){
-		mat_free(rv);
-		mat_free(p);
-		mat_free(Ap);
-		SLAP_SUCCESS();
-		return x;
-	}
-	
-	// CICLO PRINCIPALE
-	for(k=0; k<max_iter; k++){
-		
-		if(sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF){ converged = 1; break; } // Condizione di uscita: il residuo e' abbastanza vicino a zero?
-		// in questo caso SLAP_MIN_COEF e' usata come una tolleranza normalizzata
-		
-		// -----------------------------------------------------------
-		// CALCOLO DI Ap = A * p (INLINE E IN-PLACE)
-		// -----------------------------------------------------------
-		// Niente chiamate a funzione, niente malloc. Calcolo puro.
-		for(r=0; r<n; r++){
-			sum = (TYPE)0.0;
-			for(c=0; c<n; c++) sum += A->data[r*n+c] * p->data[c];
-			Ap->data[r] = sum; // Scriviamo nel vettore pre-allocato!
-		}
-		// -----------------------------------------------------------
-		
-		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
-		if(p_Ap_dot <= SLAP_ALMOST_ZERO){ // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
-			mat_free(x);
-			mat_free(rv);
-			mat_free(p);
-			mat_free(Ap);
-			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "matrix is not positive-definite");
-			return NULL;
-		}
-//		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break;
-		
-		alpha = r_dot_r / p_Ap_dot; // alpha = (r^T * r) / (p^T * A * p)
-		
-		// AGGIORNAMENTO VETTORIALE INLINE
-		// Sostituisce mat_add, mat_sub, mat_scale risparmiando 4 allocazioni a ciclo!
-		for(i=0; i<n; i++){
-			x ->data[i] += alpha * p->data[i];  // x_{k+1} = x_k + alpha * p_k
-			rv->data[i] -= alpha * Ap->data[i]; // r_{k+1} = r_k - alpha * A * p_k
-		}
-		r_dot_r_new = mat_dot(rv, rv); // r_{k+1}^T * r_{k+1}
-		/* conviene spostare il controllo di convergenza subito dopo r_dot_r_new = mat_dot(rv, rv); 
-		per uscire prima di aggiornare beta e p quando il residuo e' gia' sotto soglia.*/
-		if(SLAP_SQRT(r_dot_r_new) / norm_b < SLAP_MIN_COEF){
-			converged = 1;
-			break;
-		}
-		
-		// AGGIORNAMENTO DIREZIONE INLINE
-		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
-		for(i=0; i<n; i++) p->data[i] = rv->data[i] + beta * p->data[i]; // p_{k+1} = r_{k+1} + beta * p_k
-		r_dot_r = r_dot_r_new; // Prepariamo r_dot_r per il prossimo ciclo
-	}
-	
-	// Pulizia finale della memoria
-	mat_free(rv);
-	mat_free(p);
-	mat_free(Ap);
-	
-	if(!converged) SLAP_FAIL(SLAP_ERR_CONVERGENCE, "mat_conjgrad", "failed to converge within max_iter");
-	else SLAP_SUCCESS();
-	
-	return x;
-}
-
-
-//mat* mat_conjgrad(mat *A, mat *b) // forse dovrei usare const mat* ...
-//{
-//	// solve linear system A*x=b with conjugate gradient method
-//	mat *x = mat_new(b->n_rows,1); // column vector (all zero)
-//	mat *r, *p, *Ap;
-//	TYPE rold, rnew, alpha;
-//	int i;
-//	
-//	r = mat_mul(A, x); r = mat_sub(b, r);
-//	p = mat_copy(r);
-//	rold = first_member(mat_mul(mat_transpose(r), r)); // scalar product MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//	
-//	for(i=0; i<x->n_rows; i++){
-//		Ap = mat_mul(A, p);
-//		alpha = rold / first_member(mat_mul(mat_transpose(p), Ap)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//		mat_add_r(x, mat_scale(p,  alpha)); // update x
-//		mat_sub_r(r, mat_scale(Ap, alpha)); // update r
-//		rnew = first_member(mat_mul(mat_transpose(r),r)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//		if (sqrt(rnew) < 1e-10) break; // convergence on desired precision
-//		p = mat_add(r, mat_scale(p, rnew/rold)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-//		rold = rnew; // update (r^T * r)
-//	}
-//	
-//	mat_free(r); mat_free(p); mat_free(Ap);
-//	return x;
-//}
-
-
-#endif // SLAP_CONJ_GRAD
-// --- END: conjgrad.h ---
 // --- BEGIN: SVD.h ---
 /*
 	Thin Singular Value Decomposition (SVD) via One-Sided Jacobi (Hestenes)
@@ -3933,6 +3799,169 @@ short mat_is_spd(const mat *A)
 
 #endif // SLAP_FUN
 // --- END: FUN.h ---
+// --- BEGIN: conjgrad.h ---
+/*
+	Conjugate gradient solver
+*/
+#ifndef SLAP_CONJ_GRAD
+#define SLAP_CONJ_GRAD
+
+SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
+
+
+mat* mat_conjgrad(const mat *A, const mat *b)
+{
+	/* * Risolve il sistema lineare Ax = b usando il Gradiente Coniugato.
+	 * A deve essere Simmetrica e Definita Positiva.
+	 * x e' il vettore "initial guess" (di solito inizializzato a zero) e 
+	 * conterra' il risultato finale.
+	 */
+	int n;
+	int i, k, c, r;
+	int max_iter; // Limite di sicurezza classico per CG
+	mat *x, *rv, *p, *Ap; // column vector (all zero)
+	short converged = 0;
+	
+	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
+	
+	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
+	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }
+	
+	n = A->n_rows;
+	max_iter = n * 2;
+	
+	x  = mat_new(n, 1);
+	rv = mat_new(1, n); // Allocazioni iniziali (vengono fatte UNA SOLA VOLTA)
+	p  = mat_new(1, n); // vettori riga sono piu' veloci in row-major
+	Ap = mat_new(1, n); 
+	if(!x || !rv || !p || !Ap){ mat_free(x); mat_free(rv); mat_free(p); mat_free(Ap); return NULL; }
+	
+	// 1. Inizializzazione: r = b - A*x
+//	mat *Ax = mat_mul(A, x); // x e' zero. Quindi fa O(n^2) moltiplicazioni per zero e un'allocazione superflua
+//	for(i = 0; i < n; i++) {
+//		rv->data[i] = b->data[i] - Ax->data[i];
+//		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 e' uguale al residuo r_0
+//	}
+//	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
+	memcpy(rv->data, b->data, n*sizeof(TYPE));
+	memcpy(p->data,  b->data, n*sizeof(TYPE));
+	
+	r_dot_r = mat_dot(rv, rv); // Calcoliamo il prodotto scalare r^T * r iniziale
+	norm_b  = SLAP_SQRT(r_dot_r); // Prima del ciclo calcola la norma di b
+	if(norm_b == (TYPE)0.0){
+		mat_free(rv);
+		mat_free(p);
+		mat_free(Ap);
+		SLAP_SUCCESS();
+		return x;
+	}
+	
+	/* controllo rapido $O(n)$ prima del ciclo per scartare subito matrici con elementi
+	diagonali $\le 0$ (condizione necessaria affinché una matrice sia SPD) */
+//	for(i=0; i<n; i++){
+//		if(A->data[i*n + i] <= SLAP_MIN_COEF){
+//			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "non-positive diagonal entry");
+//			return NULL;
+//		}
+//	}
+	// controllo costoso (ma funziona "sicuramente"):
+	if(!mat_is_spd(A)){
+		SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "non-positive diagonal entry");
+		return NULL;
+	}
+	
+	// CICLO PRINCIPALE
+	for(k=0; k<max_iter; k++){
+		
+		if(sqrt(r_dot_r) / norm_b < SLAP_MIN_COEF){ converged = 1; break; } // Condizione di uscita: il residuo e' abbastanza vicino a zero?
+		// in questo caso SLAP_MIN_COEF e' usata come una tolleranza normalizzata
+		
+		// -----------------------------------------------------------
+		// CALCOLO DI Ap = A * p (INLINE E IN-PLACE)
+		// -----------------------------------------------------------
+		// Niente chiamate a funzione, niente malloc. Calcolo puro.
+		for(r=0; r<n; r++){
+			sum = (TYPE)0.0;
+			for(c=0; c<n; c++) sum += A->data[r*n+c] * p->data[c];
+			Ap->data[r] = sum; // Scriviamo nel vettore pre-allocato!
+		}
+		// -----------------------------------------------------------
+		
+		p_Ap_dot = mat_dot(p, Ap); // Prodotto scalare p^T * A * p
+		if(p_Ap_dot <= SLAP_ALMOST_ZERO){ // Sicurezza per evitare divisioni per zero se la matrice e' malcondizionata
+			mat_free(x);
+			mat_free(rv);
+			mat_free(p);
+			mat_free(Ap);
+			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "matrix is not positive-definite");
+			return NULL;
+		}
+//		if (fabs(p_Ap_dot) < SLAP_ALMOST_ZERO) break;
+		
+		alpha = r_dot_r / p_Ap_dot; // alpha = (r^T * r) / (p^T * A * p)
+		
+		// AGGIORNAMENTO VETTORIALE INLINE
+		// Sostituisce mat_add, mat_sub, mat_scale risparmiando 4 allocazioni a ciclo!
+		for(i=0; i<n; i++){
+			x ->data[i] += alpha * p->data[i];  // x_{k+1} = x_k + alpha * p_k
+			rv->data[i] -= alpha * Ap->data[i]; // r_{k+1} = r_k - alpha * A * p_k
+		}
+		r_dot_r_new = mat_dot(rv, rv); // r_{k+1}^T * r_{k+1}
+		/* conviene spostare il controllo di convergenza subito dopo r_dot_r_new = mat_dot(rv, rv); 
+		per uscire prima di aggiornare beta e p quando il residuo e' gia' sotto soglia.*/
+		if(SLAP_SQRT(r_dot_r_new) / norm_b < SLAP_MIN_COEF){
+			converged = 1;
+			break;
+		}
+		
+		// AGGIORNAMENTO DIREZIONE INLINE
+		beta = r_dot_r_new / r_dot_r; // beta = (r_{k+1}^T * r_{k+1}) / (r_k^T * r_k)
+		for(i=0; i<n; i++) p->data[i] = rv->data[i] + beta * p->data[i]; // p_{k+1} = r_{k+1} + beta * p_k
+		r_dot_r = r_dot_r_new; // Prepariamo r_dot_r per il prossimo ciclo
+	}
+	
+	// Pulizia finale della memoria
+	mat_free(rv);
+	mat_free(p);
+	mat_free(Ap);
+	
+	if(!converged) SLAP_FAIL(SLAP_ERR_CONVERGENCE, "mat_conjgrad", "failed to converge within max_iter");
+	else SLAP_SUCCESS();
+	
+	return x;
+}
+
+
+//mat* mat_conjgrad(mat *A, mat *b) // forse dovrei usare const mat* ...
+//{
+//	// solve linear system A*x=b with conjugate gradient method
+//	mat *x = mat_new(b->n_rows,1); // column vector (all zero)
+//	mat *r, *p, *Ap;
+//	TYPE rold, rnew, alpha;
+//	int i;
+//	
+//	r = mat_mul(A, x); r = mat_sub(b, r);
+//	p = mat_copy(r);
+//	rold = first_member(mat_mul(mat_transpose(r), r)); // scalar product MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//	
+//	for(i=0; i<x->n_rows; i++){
+//		Ap = mat_mul(A, p);
+//		alpha = rold / first_member(mat_mul(mat_transpose(p), Ap)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//		mat_add_r(x, mat_scale(p,  alpha)); // update x
+//		mat_sub_r(r, mat_scale(Ap, alpha)); // update r
+//		rnew = first_member(mat_mul(mat_transpose(r),r)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//		if (sqrt(rnew) < 1e-10) break; // convergence on desired precision
+//		p = mat_add(r, mat_scale(p, rnew/rold)); // MEMORY LEAK!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+//		rold = rnew; // update (r^T * r)
+//	}
+//	
+//	mat_free(r); mat_free(p); mat_free(Ap);
+//	return x;
+//}
+
+
+#endif // SLAP_CONJ_GRAD
+// --- END: conjgrad.h ---
 
 // SOLVERS:
 
@@ -3973,7 +4002,9 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 		aggiunge lo shift di Rayleigh ($\mu = A_{n-1, n-1}$): sottrae $\mu I$ prima della QR 
 		e lo riaggiunge dopo R * Q. Questo mantiene il codice semplicissimo ma velocizza 
 		nettamente la convergenza sugli autovalori reali.*/
-		mu = A->data[(n - 1) * n + (n - 1)];
+		// + exceptional shift su diagonale nulla
+		mu = A->data[(n-1)*n+(n-1)];
+		if(i>0 && (i%10)==0 && SLAP_FABS(mu) <= tol) mu = SLAP_FABS(A->data[(n-1)*n+(n-2)]) + (TYPE)0.5;
 		for(r=0; r<n; r++) A->data[r*n+r] -= mu;
 		
 		qr = mat_qr_solve(A);
@@ -4115,6 +4146,111 @@ TYPE eigen_power_method(const mat *A, mat *eigenvec_out, TYPE tolerance, unsigne
 }
 
 
+/*
+ * Helper interno per eigen_subspace_iter:
+ * Dato un autovalore reale 'lambda' di S (k x k) e la sua occorrenza 'occ_idx'
+ * (0 per la prima occorrenza, 1 per la seconda se l'autovalore e' doppio, ecc.),
+ * trova il corrispondente autovettore linearmente indipendente y di (S - lambda*I)y = 0
+ * tramite eliminazione di Gauss con pivoting parziale.
+ */
+static void slap_small_nullvec_(unsigned int k, const TYPE *S, TYPE lambda,
+                                unsigned int occ_idx, TYPE *y, TYPE tol)
+{
+	unsigned int i, j, r, c, piv_row, row, col, rank, free_count, target_free;
+	unsigned int *piv_cols, *free_cols;
+	TYPE *M, max_val, val, factor, sum, norm, thresh;
+
+	for (i = 0; i < k; i++) y[i] = (TYPE)0.0;
+	if (k == 0) return;
+	if (k == 1) { y[0] = (TYPE)1.0; return; }
+
+	M         = (TYPE *)malloc(k * k * sizeof(TYPE));
+	piv_cols  = (unsigned int *)malloc(k * sizeof(unsigned int));
+	free_cols = (unsigned int *)malloc(k * sizeof(unsigned int));
+	if (!M || !piv_cols || !free_cols) {
+		free(M); free(piv_cols); free(free_cols);
+		y[occ_idx % k] = (TYPE)1.0;
+		return;
+	}
+
+	/* M = S - lambda * I e stima della norma per la soglia di rango */
+	max_val = (TYPE)0.0;
+	for (i = 0; i < k * k; i++) {
+		M[i] = S[i];
+		if (SLAP_FABS(S[i]) > max_val) max_val = SLAP_FABS(S[i]);
+	}
+	for (i = 0; i < k; i++) {
+		M[i * k + i] -= lambda;
+		if (SLAP_FABS(M[i * k + i]) > max_val) max_val = SLAP_FABS(M[i * k + i]);
+	}
+	thresh = (tol > (TYPE)0.0 ? tol : SLAP_MIN_COEF) * ((TYPE)1.0 + max_val) * (TYPE)10.0;
+
+	/* Riduzione a gradini (RREF parziale) con individuazione delle colonne pivot e libere */
+	row = 0;
+	rank = 0;
+	free_count = 0;
+	for (col = 0; col < k; col++) {
+		if (row >= k) {
+			free_cols[free_count++] = col;
+			continue;
+		}
+		piv_row = row;
+		max_val = SLAP_FABS(M[row * k + col]);
+		for (r = row + 1; r < k; r++) {
+			val = SLAP_FABS(M[r * k + col]);
+			if (val > max_val) { max_val = val; piv_row = r; }
+		}
+		if (max_val <= thresh) {
+			free_cols[free_count++] = col;
+			continue;
+		}
+		if (piv_row != row) {
+			for (j = col; j < k; j++) SLAP_SWAP(M[row * k + j], M[piv_row * k + j]);
+		}
+		piv_cols[rank] = col;
+		for (r = row + 1; r < k; r++) {
+			factor = M[r * k + col] / M[row * k + col];
+			M[r * k + col] = (TYPE)0.0;
+			for (j = col + 1; j < k; j++) M[r * k + j] -= factor * M[row * k + j];
+		}
+		row++;
+		rank++;
+	}
+
+	/* Se per arrotondamenti numerici nessuna colonna e' scesa sotto soglia, usa l'ultima */
+	if (free_count == 0) {
+		free_cols[0] = k - 1;
+		free_count = 1;
+		if (rank == k) rank = k - 1;
+	}
+
+	/* Seleziona la variabile libera corrispondente all'occorrenza 'occ_idx' */
+	target_free = free_cols[occ_idx % free_count];
+	y[target_free] = (TYPE)1.0;
+
+	/* Sostituzione all'indietro sulle righe pivot */
+	for (i = rank; i-- > 0; ) {
+		c = piv_cols[i];
+		sum = (TYPE)0.0;
+		for (j = c + 1; j < k; j++) sum += M[i * k + j] * y[j];
+		if (SLAP_FABS(M[i * k + c]) > SLAP_ALMOST_ZERO) {
+			y[c] = -sum / M[i * k + c];
+		}
+	}
+
+	/* Normalizzazione L2 */
+	sum = (TYPE)0.0;
+	for (i = 0; i < k; i++) sum += y[i] * y[i];
+	norm = SLAP_SQRT(sum);
+	if (norm > SLAP_ALMOST_ZERO) {
+		for (i = 0; i < k; i++) y[i] /= norm;
+	}
+
+	free(M);
+	free(piv_cols);
+	free(free_cols);
+}
+
 
 
 /*
@@ -4134,79 +4270,77 @@ corrispondenti autovettori (esatti per matrici simmetriche; base di Schur per ma
  */
 mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE tolerance, unsigned int max_iter)
 {
-	unsigned int n, i, j, m, iter;
-	mat *V, *Z, *eigvals, *eigvecs;
+	unsigned int n, i, j, m, p, pass, iter, max_idx, occ_idx;
+	mat *V, *Z, *S_mat, *qr_eigs, *eigvals, *eigvecs;
 	mat_qr *qr;
 	TYPE *S, *y;
-	TYPE tol, a_norm_sq, a_norm, sub_err_sq, sub_err, lower_err, diff, sum, denom;
+	TYPE tol, a_norm_sq, a_norm, sub_err_sq, sub_err, diff, sum, denom, dot, eq_tol;
 	short converged = 0;
 
-	if(!A){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
-	if(A->n_rows != A->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+	if (!A) { SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+	if (A->n_rows != A->n_cols) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 
 	n = A->n_rows;
-	if(k==0 || k>n){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+	if (k == 0 || k > n) { SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 
 	tol = (tolerance > (TYPE)0.0) ? tolerance : SLAP_MIN_COEF;
-	if(max_iter == 0) max_iter = 1000;
+	if (max_iter == 0) max_iter = 1000;
 
 	/* Norma di Frobenius di A per il test di arresto relativo */
 	a_norm_sq = (TYPE)0.0;
-	for(i=0; i<n*n; i++) a_norm_sq += A->data[i] * A->data[i];
+	for (i = 0; i < n * n; i++) a_norm_sq += A->data[i] * A->data[i];
 	a_norm = SLAP_SQRT(a_norm_sq);
-	if(a_norm < SLAP_ALMOST_ZERO) a_norm = (TYPE)1.0;
+	if (a_norm < SLAP_ALMOST_ZERO) a_norm = (TYPE)1.0;
 
 	V = mat_new(n, k);
 	eigvals = mat_new(k, 1);
-	S = (TYPE*)malloc(k*k * sizeof(TYPE));
-	if(!V || !eigvals || !S){ mat_free(V); mat_free(eigvals); free(S); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+	S = (TYPE *)malloc(k * k * sizeof(TYPE));
+	if (!V || !eigvals || !S) {
+		mat_free(V); mat_free(eigvals); free(S);
+		SLAP_SET_ERR(SLAP_ERR_MEM);
+		return NULL;
+	}
 
 	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
-	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
+	for (i = 0; i < n; i++) {
+		for (j = 0; j < k; j++) {
+			V->data[i * k + j] = (i == j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i + j + 1);
+		}
+	}
 	qr = mat_qr_solve(V);
 	mat_free(V);
-	if(!qr){ mat_free(eigvals); free(S); return NULL; }
+	if (!qr) { mat_free(eigvals); free(S); return NULL; }
 	V = qr->Q;
 	qr->Q = NULL;
 	mat_qr_free(qr);
 
-	for(iter=0; iter<max_iter; iter++){
+	for (iter = 0; iter < max_iter; iter++) {
 		/* Z = A * V (n x k) */
 		Z = mat_mul(A, V);
-		if(!Z){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
+		if (!Z) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
 
 		/* S = V^T * Z (k x k) */
-		for(i=0; i<k; i++){
-			for(j=0; j<k; j++){
+		for (i = 0; i < k; i++) {
+			for (j = 0; j < k; j++) {
 				sum = (TYPE)0.0;
-				for(m=0; m<n; m++) sum += V->data[m*k+i] * Z->data[m*k+j];
-				S[i*k+j] = sum;
+				for (m = 0; m < n; m++) sum += V->data[m * k + i] * Z->data[m * k + j];
+				S[i * k + j] = sum;
 			}
-			eigvals->data[i] = S[i*k+i];
 		}
 
-		/* 1. Verifica invarianza del sottospazio: ||A*V - V*S||_F / ||A||_F */
+		/* Verifica invarianza del sottospazio: ||A*V - V*S||_F / ||A||_F */
 		sub_err_sq = (TYPE)0.0;
-		for(m=0; m<n; m++){
-			for(j=0; j<k; j++){
+		for (m = 0; m < n; m++) {
+			for (j = 0; j < k; j++) {
 				sum = (TYPE)0.0;
-				for(i=0; i<k; i++) sum += V->data[m*k+i] * S[i*k+j];
+				for (i = 0; i < k; i++) sum += V->data[m * k + i] * S[i * k + j];
 				diff = Z->data[m * k + j] - sum;
 				sub_err_sq += diff * diff;
 			}
 		}
 		sub_err = SLAP_SQRT(sub_err_sq) / a_norm;
 
-		/* 2. Verifica triangolarita' superiore di S (forma reale di Schur) */
-		lower_err = (TYPE)0.0;
-		for(i=1; i<k; i++){
-			for(j=0; j<i; j++){
-				diff = SLAP_FABS(S[i*k+j]) / a_norm;
-				if(diff > lower_err) lower_err = diff;
-			}
-		}
-
-		if(iter>0 && sub_err<=tol && lower_err <= tol){
+		if (iter > 0 && sub_err <= tol) {
 			mat_free(Z);
 			converged = 1;
 			break;
@@ -4215,61 +4349,115 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 		/* Ortonormalizzazione di Z -> nuovo V */
 		qr = mat_qr_solve(Z);
 		mat_free(Z);
-		if(!qr){
-			mat_free(V);
-			mat_free(eigvals);
-			free(S);
-			return NULL;
-		}
+		if (!qr) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
 		mat_free(V);
 		V = qr->Q;
 		qr->Q = NULL;
 		mat_qr_free(qr);
 	}
 
-	if(eigenvecs_out){
+	/* Estrazione degli autovalori della piccola matrice S (k x k) */
+	if (k == 1) {
+		eigvals->data[0] = S[0];
+	} else if (k == 2) {
+		TYPE tr     = S[0] + S[3];
+		TYPE diff_d = S[0] - S[3];
+		TYPE disc   = diff_d * diff_d + (TYPE)4.0 * S[1] * S[2];
+		TYPE root   = (disc > (TYPE)0.0) ? SLAP_SQRT(disc) : (TYPE)0.0;
+		TYPE l1     = (TYPE)0.5 * (tr + root);
+		TYPE l2     = (TYPE)0.5 * (tr - root);
+
+		if (SLAP_FABS(l1) >= SLAP_FABS(l2)) {
+			eigvals->data[0] = l1;
+			eigvals->data[1] = l2;
+		} else {
+			eigvals->data[0] = l2;
+			eigvals->data[1] = l1;
+		}
+	} else {
+		S_mat = mat_init(k, k, S);
+		if (!S_mat) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
+
+		qr_eigs = eigen_qr(S_mat, tol * (TYPE)0.01, 1000);
+		mat_free(S_mat);
+		if (!qr_eigs) {
+			mat_free(V); mat_free(eigvals); free(S);
+			return NULL;
+		}
+		for (i = 0; i < k; i++) eigvals->data[i] = qr_eigs->data[i];
+		mat_free(qr_eigs);
+
+		/* Ordina gli autovalori per modulo decrescente */
+		for (i = 0; i < k - 1; i++) {
+			max_idx = i;
+			for (j = i + 1; j < k; j++) {
+				if (SLAP_FABS(eigvals->data[j]) > SLAP_FABS(eigvals->data[max_idx])) {
+					max_idx = j;
+				}
+			}
+			if (max_idx != i) {
+				SLAP_SWAP(eigvals->data[i], eigvals->data[max_idx]);
+			}
+		}
+	}
+
+	/* Ricostruzione degli autovettori con supporto a molteplicita' > 1 */
+	if (eigenvecs_out) {
 		eigvecs = mat_new(n, k);
-		y = (TYPE*)malloc(k * sizeof(TYPE));
-		if(!eigvecs || !y){
-			mat_free(eigvecs);
-			free(y);
-			mat_free(V);
-			mat_free(eigvals);
-			free(S);
+		y = (TYPE *)malloc(k * sizeof(TYPE));
+		if (!eigvecs || !y) {
+			mat_free(eigvecs); free(y);
+			mat_free(V); mat_free(eigvals); free(S);
 			SLAP_SET_ERR(SLAP_ERR_MEM);
 			return NULL;
 		}
 
-		/* Calcola gli autovettori y_j della matrice triangolare superiore S
-		 * e li proietta nello spazio originale: x_j = V * y_j */
-		for(j=0; j<k; j++){
-			for(i=0; i<k; i++) y[i] = (TYPE)0.0;
-			y[j] = (TYPE)1.0;
+		eq_tol = SLAP_SQRT(tol) * ((TYPE)1.0 + a_norm);
 
-			for(i=j; i-->0; ){
-				sum = (TYPE)0.0;
-				for(m=i+1; m<=j; m++) sum += S[i*k+m] * y[m];
-				denom = S[i*k+i] - S[j*k+j];
-				if(SLAP_FABS(denom) > tol * a_norm) y[i] = -sum / denom;
-				else y[i] = (TYPE)0.0;
+		for (j = 0; j < k; j++) {
+			/* Conta quante volte lo stesso autovalore e' gia' apparso in 0..j-1 */
+			occ_idx = 0;
+			for (p = 0; p < j; p++) {
+				if (SLAP_FABS(eigvals->data[p] - eigvals->data[j]) <= eq_tol) {
+					occ_idx++;
+				}
 			}
 
-			/* x_j = sum_{i=0..j} y[i] * V[:, i] */
-			for(m=0; m<n; m++){
+			slap_small_nullvec_(k, S, eigvals->data[j], occ_idx, y, tol);
+
+			/* x_j = V * y_j */
+			for (m = 0; m < n; m++) {
 				sum = (TYPE)0.0;
-				for(i=0; i<=j; i++) sum += V->data[m*k+i] * y[i];
+				for (i = 0; i < k; i++) sum += V->data[m * k + i] * y[i];
 				eigvecs->data[m * k + j] = sum;
+			}
+
+			/* Se autovalore ripetuto, ortogonalizza x_j contro i precedenti dello stesso autospazio */
+			if (occ_idx > 0) {
+				for (pass = 0; pass < 2; pass++) {
+					for (p = 0; p < j; p++) {
+						if (SLAP_FABS(eigvals->data[p] - eigvals->data[j]) <= eq_tol) {
+							dot = (TYPE)0.0;
+							for (m = 0; m < n; m++) {
+								dot += eigvecs->data[m * k + p] * eigvecs->data[m * k + j];
+							}
+							for (m = 0; m < n; m++) {
+								eigvecs->data[m * k + j] -= dot * eigvecs->data[m * k + p];
+							}
+						}
+					}
+				}
 			}
 
 			/* Normalizzazione L2 della colonna j di eigvecs */
 			sum = (TYPE)0.0;
-			for(m=0; m<n; m++){
-				diff = eigvecs->data[m*k+j];
+			for (m = 0; m < n; m++) {
+				diff = eigvecs->data[m * k + j];
 				sum += diff * diff;
 			}
 			denom = SLAP_SQRT(sum);
-			if(denom > SLAP_ALMOST_ZERO){
-				for(m=0; m<n; m++) eigvecs->data[m*k+j] /= denom;
+			if (denom > SLAP_ALMOST_ZERO) {
+				for (m = 0; m < n; m++) eigvecs->data[m * k + j] /= denom;
 			}
 		}
 
@@ -4282,11 +4470,368 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 
 	free(S);
 
-	if(!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+	if (!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
 	else SLAP_SET_ERR(SLAP_OK);
 
 	return eigvals;
 }
+
+//mat* eigen_subspace_iter_old(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE tolerance, unsigned int max_iter)
+//{
+//	unsigned int n, i, j, m, iter;
+//	unsigned int max_idx;
+//	mat *V, *Z, *eigvals, *eigvecs;
+//	mat *S_mat, *qr_eigs;
+//	mat_qr *qr;
+//	TYPE *S, *y;
+//	TYPE tol, a_norm_sq, a_norm, sub_err_sq, sub_err, lower_err, diff, sum, denom;
+//	short converged = 0;
+//
+//	if(!A){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+//	if(A->n_rows != A->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+//
+//	n = A->n_rows;
+//	if(k==0 || k>n){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+//
+//	tol = (tolerance > (TYPE)0.0) ? tolerance : SLAP_MIN_COEF;
+//	if(max_iter == 0) max_iter = 1000;
+//
+//	/* Norma di Frobenius di A per il test di arresto relativo */
+//	a_norm_sq = (TYPE)0.0;
+//	for(i=0; i<n*n; i++) a_norm_sq += A->data[i] * A->data[i];
+//	a_norm = SLAP_SQRT(a_norm_sq);
+//	if(a_norm < SLAP_ALMOST_ZERO) a_norm = (TYPE)1.0;
+//
+//	V = mat_new(n, k);
+//	eigvals = mat_new(k, 1);
+//	S = (TYPE*)malloc(k*k * sizeof(TYPE));
+//	if(!V || !eigvals || !S){ mat_free(V); mat_free(eigvals); free(S); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+//
+//	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
+//	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
+//	qr = mat_qr_solve(V);
+//	mat_free(V);
+//	if(!qr){ mat_free(eigvals); free(S); return NULL; }
+//	V = qr->Q;
+//	qr->Q = NULL;
+//	mat_qr_free(qr);
+//
+//	for(iter=0; iter<max_iter; iter++){
+//		/* Z = A * V (n x k) */
+//		Z = mat_mul(A, V);
+//		if(!Z){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
+//
+//		/* S = V^T * Z (k x k) */
+//		for(i=0; i<k; i++){
+//			for(j=0; j<k; j++){
+//				sum = (TYPE)0.0;
+//				for(m=0; m<n; m++) sum += V->data[m*k+i] * Z->data[m*k+j];
+//				S[i*k+j] = sum;
+//			}
+//			eigvals->data[i] = S[i*k+i];
+//		}
+//
+//		/* 1. Verifica invarianza del sottospazio: ||A*V - V*S||_F / ||A||_F */
+//		sub_err_sq = (TYPE)0.0;
+//		for(m=0; m<n; m++){
+//			for(j=0; j<k; j++){
+//				sum = (TYPE)0.0;
+//				for(i=0; i<k; i++) sum += V->data[m*k+i] * S[i*k+j];
+//				diff = Z->data[m * k + j] - sum;
+//				sub_err_sq += diff * diff;
+//			}
+//		}
+//		sub_err = SLAP_SQRT(sub_err_sq) / a_norm;
+//
+//		/* 2. Verifica triangolarita' superiore di S (forma reale di Schur) */
+//		lower_err = (TYPE)0.0;
+//		for(i=1; i<k; i++){
+//			for(j=0; j<i; j++){
+//				diff = SLAP_FABS(S[i*k+j]) / a_norm;
+//				if(diff > lower_err) lower_err = diff;
+//			}
+//		}
+//
+////		if(iter>0 && sub_err<=tol && lower_err <= tol){
+//		if(iter>0 && sub_err<=tol){
+//			mat_free(Z);
+//			converged = 1;
+//			break;
+//		}
+//
+//		/* Ortonormalizzazione di Z -> nuovo V */
+//		qr = mat_qr_solve(Z);
+//		mat_free(Z);
+//		if(!qr){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
+//		mat_free(V);
+//		V = qr->Q;
+//		qr->Q = NULL;
+//		mat_qr_free(qr);
+//	}
+//	
+//	/* Estrazione degli autovalori della piccola matrice S (k x k) */
+//	if (k == 1) {
+//		eigvals->data[0] = S[0];
+//	} else if (k == 2) {
+//		/* Formula chiusa esatta per 2x2: risolve istantaneamente anche autovalori opposti (+lam, -lam) */
+//		// TUTTAVIA NON CREDO RISOLVA IN GENERALE! per esempio se gli autovalori sono (+lam +lam -lam -lam)...
+//		TYPE tr   = S[0] + S[3];
+//		TYPE diff_d = S[0] - S[3];
+//		TYPE disc = diff_d * diff_d + (TYPE)4.0 * S[1] * S[2];
+//		TYPE root = (disc > (TYPE)0.0) ? SLAP_SQRT(disc) : (TYPE)0.0;
+//		TYPE l1   = (TYPE)0.5 * (tr + root);
+//		TYPE l2   = (TYPE)0.5 * (tr - root);
+//
+//		if (SLAP_FABS(l1) >= SLAP_FABS(l2)) {
+//			eigvals->data[0] = l1;
+//			eigvals->data[1] = l2;
+//		} else {
+//			eigvals->data[0] = l2;
+//			eigvals->data[1] = l1;
+//		}
+//	} else {
+//		S_mat = mat_init(k, k, S);
+//		if (!S_mat) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
+//
+//		qr_eigs = eigen_qr(S_mat, tol * (TYPE)0.01, 1000);
+//		mat_free(S_mat);
+//		if (!qr_eigs) {
+//			mat_free(V); mat_free(eigvals); free(S);
+//			return NULL;
+//		}
+//		for (i = 0; i < k; i++) eigvals->data[i] = qr_eigs->data[i];
+//		mat_free(qr_eigs);
+//
+//		/* Ordina gli autovalori per modulo decrescente */
+//		for (i = 0; i < k - 1; i++) {
+//			max_idx = i;
+//			for (j = i + 1; j < k; j++) {
+//				if (SLAP_FABS(eigvals->data[j]) > SLAP_FABS(eigvals->data[max_idx])) {
+//					max_idx = j;
+//				}
+//			}
+//			if (max_idx != i) {
+//				SLAP_SWAP(eigvals->data[i], eigvals->data[max_idx]);
+//			}
+//		}
+//	}
+//	/* A questo punto S è già triangolare superiore con gli autovalori ordinati 
+//	sulla diagonale (es. [5, -5]) e V è già ruotata nella base di Schur corrispondente, 
+//	quindi il blocco if (eigenvecs_out) { ... } successivo funzionerà senza alcuna altra modifica. */
+//	
+//	/* Ricostruzione degli autovettori: per ogni lambda_j trova y_j di S, poi x_j = V * y_j */
+//	if(eigenvecs_out){
+//		eigvecs = mat_new(n, k);
+//		y = (TYPE*)malloc(k * sizeof(TYPE));
+//		if(!eigvecs || !y){ mat_free(eigvecs); free(y); mat_free(V); mat_free(eigvals); free(S); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+//
+//		/* Calcola gli autovettori y_j della matrice triangolare superiore S
+//		 * e li proietta nello spazio originale: x_j = V * y_j */
+//		for(j=0; j<k; j++){
+////			for(i=0; i<k; i++) y[i] = (TYPE)0.0;
+////			y[j] = (TYPE)1.0;
+////
+////			for(i=j; i-->0; ){
+////				sum = (TYPE)0.0;
+////				for(m=i+1; m<=j; m++) sum += S[i*k+m] * y[m];
+////				denom = S[i*k+i] - S[j*k+j];
+////				if(SLAP_FABS(denom) > tol * a_norm) y[i] = -sum / denom;
+////				else y[i] = (TYPE)0.0;
+////			}
+//			slap_small_nullvec_(k, S, eigvals->data[j], y);
+//
+//			/* x_j = sum_{i=0..j} y[i] * V[:, i] PER IL VECCHIO CODICE */
+//			/* x_j = V * y_j */
+//			for(m=0; m<n; m++){
+//				sum = (TYPE)0.0;
+//				for(i=0; i<k; i++) sum += V->data[m*k+i] * y[i];
+//				eigvecs->data[m * k + j] = sum;
+//			}
+//
+//			/* Normalizzazione L2 della colonna j di eigvecs */
+//			sum = (TYPE)0.0;
+//			for(m=0; m<n; m++){
+//				diff = eigvecs->data[m*k+j];
+//				sum += diff * diff;
+//			}
+//			denom = SLAP_SQRT(sum);
+//			if(denom > SLAP_ALMOST_ZERO) for(m=0; m<n; m++) eigvecs->data[m*k+j] /= denom;
+//		}
+//
+//		free(y);
+//		mat_free(V);
+//		*eigenvecs_out = eigvecs;
+//	} else {
+//		mat_free(V);
+//	}
+//
+//	free(S);
+//
+//	if(!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+//	else SLAP_SET_ERR(SLAP_OK);
+//
+//	return eigvals;
+//}
+
+// vecchia versione che non usa la funzione "slap_small_nullvec_"
+//mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE tolerance, unsigned int max_iter)
+//{
+//	unsigned int n, i, j, m, iter;
+//	mat *V, *Z, *eigvals, *eigvecs;
+//	mat_qr *qr;
+//	TYPE *S, *y;
+//	TYPE tol, a_norm_sq, a_norm, sub_err_sq, sub_err, lower_err, diff, sum, denom;
+//	short converged = 0;
+//
+//	if(!A){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
+//	if(A->n_rows != A->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+//
+//	n = A->n_rows;
+//	if(k==0 || k>n){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
+//
+//	tol = (tolerance > (TYPE)0.0) ? tolerance : SLAP_MIN_COEF;
+//	if(max_iter == 0) max_iter = 1000;
+//
+//	/* Norma di Frobenius di A per il test di arresto relativo */
+//	a_norm_sq = (TYPE)0.0;
+//	for(i=0; i<n*n; i++) a_norm_sq += A->data[i] * A->data[i];
+//	a_norm = SLAP_SQRT(a_norm_sq);
+//	if(a_norm < SLAP_ALMOST_ZERO) a_norm = (TYPE)1.0;
+//
+//	V = mat_new(n, k);
+//	eigvals = mat_new(k, 1);
+//	S = (TYPE*)malloc(k*k * sizeof(TYPE));
+//	if(!V || !eigvals || !S){ mat_free(V); mat_free(eigvals); free(S); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+//
+//	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
+//	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
+//	qr = mat_qr_solve(V);
+//	mat_free(V);
+//	if(!qr){ mat_free(eigvals); free(S); return NULL; }
+//	V = qr->Q;
+//	qr->Q = NULL;
+//	mat_qr_free(qr);
+//
+//	for(iter=0; iter<max_iter; iter++){
+//		/* Z = A * V (n x k) */
+//		Z = mat_mul(A, V);
+//		if(!Z){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
+//
+//		/* S = V^T * Z (k x k) */
+//		for(i=0; i<k; i++){
+//			for(j=0; j<k; j++){
+//				sum = (TYPE)0.0;
+//				for(m=0; m<n; m++) sum += V->data[m*k+i] * Z->data[m*k+j];
+//				S[i*k+j] = sum;
+//			}
+//			eigvals->data[i] = S[i*k+i];
+//		}
+//
+//		/* 1. Verifica invarianza del sottospazio: ||A*V - V*S||_F / ||A||_F */
+//		sub_err_sq = (TYPE)0.0;
+//		for(m=0; m<n; m++){
+//			for(j=0; j<k; j++){
+//				sum = (TYPE)0.0;
+//				for(i=0; i<k; i++) sum += V->data[m*k+i] * S[i*k+j];
+//				diff = Z->data[m * k + j] - sum;
+//				sub_err_sq += diff * diff;
+//			}
+//		}
+//		sub_err = SLAP_SQRT(sub_err_sq) / a_norm;
+//
+//		/* 2. Verifica triangolarita' superiore di S (forma reale di Schur) */
+//		lower_err = (TYPE)0.0;
+//		for(i=1; i<k; i++){
+//			for(j=0; j<i; j++){
+//				diff = SLAP_FABS(S[i*k+j]) / a_norm;
+//				if(diff > lower_err) lower_err = diff;
+//			}
+//		}
+//
+//		if(iter>0 && sub_err<=tol && lower_err <= tol){
+//			mat_free(Z);
+//			converged = 1;
+//			break;
+//		}
+//
+//		/* Ortonormalizzazione di Z -> nuovo V */
+//		qr = mat_qr_solve(Z);
+//		mat_free(Z);
+//		if(!qr){
+//			mat_free(V);
+//			mat_free(eigvals);
+//			free(S);
+//			return NULL;
+//		}
+//		mat_free(V);
+//		V = qr->Q;
+//		qr->Q = NULL;
+//		mat_qr_free(qr);
+//	}
+//
+//	if(eigenvecs_out){
+//		eigvecs = mat_new(n, k);
+//		y = (TYPE*)malloc(k * sizeof(TYPE));
+//		if(!eigvecs || !y){
+//			mat_free(eigvecs);
+//			free(y);
+//			mat_free(V);
+//			mat_free(eigvals);
+//			free(S);
+//			SLAP_SET_ERR(SLAP_ERR_MEM);
+//			return NULL;
+//		}
+//
+//		/* Calcola gli autovettori y_j della matrice triangolare superiore S
+//		 * e li proietta nello spazio originale: x_j = V * y_j */
+//		for(j=0; j<k; j++){
+//			for(i=0; i<k; i++) y[i] = (TYPE)0.0;
+//			y[j] = (TYPE)1.0;
+//
+//			for(i=j; i-->0; ){
+//				sum = (TYPE)0.0;
+//				for(m=i+1; m<=j; m++) sum += S[i*k+m] * y[m];
+//				denom = S[i*k+i] - S[j*k+j];
+//				if(SLAP_FABS(denom) > tol * a_norm) y[i] = -sum / denom;
+//				else y[i] = (TYPE)0.0;
+//			}
+//
+//			/* x_j = sum_{i=0..j} y[i] * V[:, i] */
+//			for(m=0; m<n; m++){
+//				sum = (TYPE)0.0;
+//				for(i=0; i<=j; i++) sum += V->data[m*k+i] * y[i];
+//				eigvecs->data[m * k + j] = sum;
+//			}
+//
+//			/* Normalizzazione L2 della colonna j di eigvecs */
+//			sum = (TYPE)0.0;
+//			for(m=0; m<n; m++){
+//				diff = eigvecs->data[m*k+j];
+//				sum += diff * diff;
+//			}
+//			denom = SLAP_SQRT(sum);
+//			if(denom > SLAP_ALMOST_ZERO){
+//				for(m=0; m<n; m++) eigvecs->data[m*k+j] /= denom;
+//			}
+//		}
+//
+//		free(y);
+//		mat_free(V);
+//		*eigenvecs_out = eigvecs;
+//	} else {
+//		mat_free(V);
+//	}
+//
+//	free(S);
+//
+//	if(!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+//	else SLAP_SET_ERR(SLAP_OK);
+//
+//	return eigvals;
+//}
+
+
+
 // vecchia versione: piu' semplice, ma ha qualcosa di strano agli autovettori:
 //mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE tolerance, unsigned int max_iter)
 //{

@@ -78,6 +78,7 @@ mat_lup* mat_lup_solve(const mat *m)
 	mat_lup *lu;
 	unsigned int n, i, j, k, pivot_row;
 	TYPE max_val, val, factor;
+	TYPE norm_A, sing_tol;
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	if(m->n_rows != m->n_cols){
 //		SLAP_ERROR(CANNOT_LU_MATRIX_SQUARE, m->num_rows, m-> num_cols);
@@ -95,6 +96,11 @@ mat_lup* mat_lup_solve(const mat *m)
 	lu->num_permutations = 0;
 	if(!lu->L || !lu->U || !lu->P){ mat_lup_free(lu); return NULL; }
 	
+	/* Prima del ciclo for(k=0; ...), calcola il massimo elemento assoluto di m (norma infinito/max) */
+	norm_A = (TYPE)0.0;
+	for(i=0; i<n*n; i++){ val = SLAP_FABS(m->data[i]); if(val>norm_A) norm_A = val; }
+	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	
 	for(k=0; k<m->n_cols; k++){
 		/* Partial pivoting */
 		// Retrieves the row with the biggest element for column (k)
@@ -104,7 +110,8 @@ mat_lup* mat_lup_solve(const mat *m)
 			val = fabs(lu->U->data[i * n + k]); // ATTENZIONE A FABS
 			if(val > max_val){ max_val = val; pivot_row = i; }
 		}
-		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
+//		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
+		if(max_val < sing_tol){ // verifica se la matrice e' singolare
 //			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
 			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
 			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
@@ -135,6 +142,7 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	mat *pb, *y, *x;
 	unsigned int n, i, j;
 	TYPE sum;
+	TYPE norm_A, sing_tol, val;
 	
 	if(!lu || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	n = lu->U->n_rows;
@@ -152,9 +160,15 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 		y->data[i] = sum;
 	}
 	
+	/* calcola il massimo elemento assoluto di m (norma infinito/max) */
+	norm_A = (TYPE)0.0;
+	for(i=0; i<n*n; i++){ val = SLAP_FABS(lu->U->data[i]); if(val>norm_A) norm_A = val; }
+	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	
 	/* Backward substitution: U * x = y */
 	for(i=n; i-->0; ) {
-		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+//		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
+		if(SLAP_FABS(lu->U->data[i*n+i]) < sing_tol){
 			mat_free(pb); mat_free(y); mat_free(x);
 			SLAP_FAIL(SLAP_ERR_SINGULAR, "mat_solve_lup", "zero diagonal entry in U");
 			return NULL;

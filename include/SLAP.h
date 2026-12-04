@@ -23,12 +23,12 @@
 #include "solvers/LUp.h" // LU(P) factorialization with partial pivoting
 #include "solvers/QR.h" // QR decomposition
 #include "solvers/Cholesky.h" // Cholesky decomposition
-#include "solvers/conjgrad.h" // conjugate gradient
 #include "solvers/SVD.h" // Singular Value Decomposition
 #include "solvers/PCA.h" // Principal Component Analysis
 
 // OPERATIONS:
 #include "fun/FUN.h" // additional functions (det, inv, etc.)
+#include "solvers/conjgrad.h" // conjugate gradient (SPOSTATO QUA PER mat_is_spd !!!)
 
 // SOLVERS:
 #include "solvers/Gauss.h"

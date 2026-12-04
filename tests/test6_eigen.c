@@ -1,7 +1,6 @@
-#include <stdio.h>
-
 #include "../include/SLAP.h" // Simple Linear Algebra Package
 
+#define OUTPUT_FORMAT "%-30s : "
 
 int main()
 {
@@ -17,14 +16,14 @@ int main()
 	
 	
 	
-	printf("%-25s : ", "eigen_inverse_method");
+	printf(OUTPUT_FORMAT, "eigen_inverse_method");
 //	A = mat_init(3,3, (double[]){1,2,3,4,5,2,7,5,9});
 	A = mat_init(3,3, (double[]){2,0,3,1,5,-1,3,0,2}); // autovalori: -1, 5, 5
 	v = mat_new(3,1);
 	l = eigen_inverse_method(A, 0,v, 1.0e-10, 1000); // il piu' vicino e' -1
 	if(fabs(l-(-1.0))<1.0e-9) printf("passed\n"); else printf("NOT PASSED!!!\n");
 //	printf("%lf\n", l);
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	l = eigen_inverse_method(A, 4,v, 1.0e-10, 1000); // il piu' vicino a 4 e' 5
 	if(fabs(l-(5.0))<1.0e-9) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
@@ -36,11 +35,11 @@ int main()
 	[-1,1/3,1]^T per lambda=-1
 	*/
 	
-	printf("%-25s : ", "eigen_subspace_iter");
+	printf(OUTPUT_FORMAT, "eigen_subspace_iter");
 	B = eigen_subspace_iter(A, 3, NULL, 1.0e-10, 1000); // restituisce 3 autovalori
 	tmp = mat_init(3,1, (double[]){5,5,-1}); // vettore colonna con i 3 autovalori
 	if(mat_equal(B,tmp,1.0e-8)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	A = mat_init(4,4, (double[]){2,0,0,0,1,3,0,0,0,2,-1,0,0,0,4,5}); // autovalori: 2, 3, -1, 5
 	B = eigen_subspace_iter(A, 4, &vecs, 1.0e-10, 1000); // restituisce 4 autovalori in ordine (dal piu' grande al piu' piccolo)
 	tmp = mat_init(4,1, (double[]){5,3,2,-1}); // vettore colonna con i 4 autovalori
@@ -51,26 +50,26 @@ int main()
 //	v = mat_getcol(vecs, 0); // prende la prima colonna
 //	mat_print(mat_mul(A,v));
 //	mat_print(mat_scale(v,mat_get(B,0,0)));
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	v = mat_getcol(vecs, 0); // primo autovettore
 	C = mat_mul(A,v);
 	D = mat_scale(v,mat_get(B,0,0)); // primo autovalore
 	if(mat_equal(C,D,1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	v = mat_getcol(vecs, 1); // secondo autovettore
 	C = mat_mul(A,v);
 	D = mat_scale(v,mat_get(B,1,0)); // secondo autovalore
 	if(mat_equal(C,D,1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	v = mat_getcol(vecs, 2); // terzo autovettore
 	if(mat_equal(mat_mul(A,v),mat_scale(v,mat_get(B,2,0)),1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 //	mat_print(mat_mul(A,v));
 //	mat_print(mat_scale(v,mat_get(B,2,0)));
-	printf("%-25s : ", " ");
+	printf(OUTPUT_FORMAT, " ");
 	v = mat_getcol(vecs, 3); // quarto autovettore
 	if(mat_equal(mat_mul(A,v),mat_scale(v,mat_get(B,3,0)),1.0e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
-	printf("%-25s : ", "eigen_subspace (2x+-)");
+	printf(OUTPUT_FORMAT, "eigen_subspace (2x+-)");
 	A = mat_init(4, 4, (TYPE[]){
 		0,  3,  4,  0,
 		3,  0,  0,  4,
@@ -105,21 +104,21 @@ int main()
 	
 	
 
-	printf("%-25s : ", "eigen_power_method");
+	printf(OUTPUT_FORMAT, "eigen_power_method");
 	A = mat_init(2, 2, (TYPE[]){2, 1, 1, 2}); // autovalori: 3 e 1
 	v = mat_new(2, 1);
 	lam = eigen_power_method(A, v, 1e-10, 1000);
 	if(fabs(lam - 3.0) < 1e-9) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(A); mat_free(v);
 
-	printf("%-25s : ", "eigen_inverse (vec)");
+	printf(OUTPUT_FORMAT, "eigen_inverse (vec)");
 	A = mat_init(3, 3, (TYPE[]){2, 0, 3, 1, 5, -1, 3, 0, 2}); // autovalori: -1, 5, 5
 	v = mat_new(3, 1);
 	lam = eigen_inverse_method(A, 0.0, v, 1e-10, 1000); // autovalore -1
 	if(mat_equal(mat_mul(A, v), mat_scale(v, lam), 1e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(A); mat_free(v);
 
-	printf("%-25s : ", "eigen_subspace (opp)");
+	printf(OUTPUT_FORMAT, "eigen_subspace (opp)");
 	A = mat_init(2, 2, (TYPE[]){0, 5, 5, 0}); // autovalori opposti: 5 e -5
 	vecs = NULL;
 	B = eigen_subspace_iter(A, 2, &vecs, 1e-10, 1000);
@@ -127,7 +126,7 @@ int main()
 	if(mat_equal(B, tmp, 1e-8)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(A); mat_free(B); mat_free(tmp); mat_free(vecs);
 
-	printf("%-25s : ", "mat_pca (exact)");
+	printf(OUTPUT_FORMAT, "mat_pca (exact)");
 	X = mat_init(4, 3, (TYPE[]){
 		1.0, 2.0, 3.0,
 		2.0, 4.0, 5.0,
@@ -141,7 +140,7 @@ int main()
 	if(mse < 1e-20) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_pca_free(pca); mat_free(X); mat_free(Z); mat_free(X_rec);
 
-	printf("%-25s : ", "mat_pca (std+const)");
+	printf(OUTPUT_FORMAT, "mat_pca (std+const)");
 	X = mat_init(4, 3, (TYPE[]){
 		1.0, 5.0, 10.0,
 		2.0, 5.0, 20.0,
