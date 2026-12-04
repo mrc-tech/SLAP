@@ -21,7 +21,7 @@ All the functions that return a matrix allocate new memory for the returned matr
 | `mat_set(A,i,j,a)` | set the member of $\mathbf{A}$ at row $i$ and column $j$ equal to $a$ | $A_{ij}=a$ |
 | `a = mat_get(A,i,j)` | get the member of $\mathbf{A}$ at row $i$ and column $j$ | $a=A_{ij}$ |
 | `A = mat_init(n_rows,n_cols,a)` | initialize matrix $\mathbf{A}$ ($n$ rows and $m$ cols) and set data from array `a` | $A_{ij}=a_{i \cdot m+j}$ |
-| `N = mat_size(A,i,j)` | get the total data number of $\mathbf{A}$ ($n \tims m$) | $N=n \cdot m$ |
+| `N = mat_size(A,i,j)` | get the total data number of $\mathbf{A}$ ($n \times m$) | $N=n \cdot m$ |
 | `B = mat_copy(A)` | copy the matrix $\mathbf{A}$ into $\mathbf{B}$ allocating memory | |
 | `mat_add_r(A,B)` | add matrix $\mathbf{A}$ and $\mathbf{B}$ and put the result in $\mathbf{A}$ (_reference_) | $\mathbf{A}\gets\mathbf{A}+\mathbf{B}$ |
 | `mat_sub_r(A,B)` | subtract matrix $\mathbf{A}$ and $\mathbf{B}$ and put the result in $\mathbf{A}$ (_reference_) | $\mathbf{A}\gets\mathbf{A}-\mathbf{B}$ |
