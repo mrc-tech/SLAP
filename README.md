@@ -162,6 +162,7 @@ void main()
 		- [ ] Householder method <!-- numericamente superiore a MGS (Gram-Schmidt modificato) -->
 		- [ ] Gibs rotations? Rotazioni di Givens? <!-- Sono eccellenti per annullare singoli elementi (utili per matrici sparse o a banda), ma per matrici dense piene, Householder richiede meno operazioni matematiche (Flops). -->
 		- [ ] Dimensioni incoerenti di qr->R: mat_qr_solve alloca R come m->n_rows x m->n_cols, ma poi la indicizza ovunque con passo cols `(k * cols + j)`. Su una matrice rettangolare 5 x 3 spreca memoria e rompe mat_mul(qr->Q, qr->R) (che fallisce perché Q è 5 x 3 e R è 5 x 3 invece di 3 x 3). Alloca qr->R = mat_new(cols, cols);
+	- [x] LUp: updated with scale on rows
 	- [x] Cholesky factorization
 	- [x] Singular Value Decomposition (SVD)
 		- [x] Rango numerico tramite SVD
@@ -178,7 +179,7 @@ void main()
 		- [ ] Gauss-Seidel iterative method
 		- [ ] Successive over Relaxation SOR method
 		- [ ] Bi-conjugate gradient
-	- [ ] ...
+	- [x] Conjugate Gradient: control if matrix is SPD
 - [ ] **EIGEN**
 	- [ ] QR decomposition
 		- [ ] valori di default per tolleranza e massimo numero di iterazioni
@@ -189,6 +190,7 @@ void main()
 	- [x] subspace itereration
 		- [x] test sugli autovalori
 		- [x] il test sugli autovettori non passa al 100%
+		- [x] controllo sulla matrice $S$ per calcolare gli autovalori in casi (+lam -lam)
 - [ ] **ADVANCED OPERATIONS**
 	- [ ] determinant
 		- [ ] Sviluppo di Laplace
