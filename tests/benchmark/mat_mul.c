@@ -93,7 +93,7 @@ int main(void)
 		speedup = (time_str > 0.0) ? (time_mul / time_wino) : 0.0;
 		err = MAX(max_abs_diff(C_mul, C_str), max_abs_diff(C_mul, C_wino));
 
-		printf("%-8u | %-12.4f | %-12.4f | %-12.4f | % 7.2fx | %.2e\n",
+		printf("%-8u | %-12.3f | %-12.3f | %-12.3f | % 7.2fx | %.2e\n",
 		       n, time_mul, time_str, time_wino, speedup, err);
 
 		mat_free(A);
@@ -102,7 +102,7 @@ int main(void)
 		mat_free(C_str);
 	}
 	
-	printf("Vedere anche quanta memoria usano i vari metodi: mi sa che Strassen ne consuma parecchia??");
+	printf("Vedere anche quanta memoria usano i vari metodi: mi sa che Strassen ne consuma parecchia??\n");
 	system("pause");
 
 	return 0;

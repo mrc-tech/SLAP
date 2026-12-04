@@ -1,9 +1,6 @@
 /*
 	Eigen-analysis using iterative methods
 */
-#ifndef SLAP_EIGEN_ITERATIVE
-#define SLAP_EIGEN_ITERATIVE
-
 
 
 
@@ -852,4 +849,3 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 
 
 
-#endif // SLAP_EIGEN_ITERATIVE

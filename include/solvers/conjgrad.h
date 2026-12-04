@@ -1,10 +1,6 @@
 /*
 	Conjugate gradient solver
 */
-#ifndef SLAP_CONJ_GRAD
-#define SLAP_CONJ_GRAD
-
-SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
 
 
 mat* mat_conjgrad(const mat *A, const mat *b)
@@ -130,6 +126,8 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 }
 
 
+//SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
+//
 //mat* mat_conjgrad(mat *A, mat *b) // forse dovrei usare const mat* ...
 //{
 //	// solve linear system A*x=b with conjugate gradient method
@@ -158,4 +156,3 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 //}
 
 
-#endif // SLAP_CONJ_GRAD

@@ -1,8 +1,6 @@
 /*
 	Compressed Sparse Row (CSR) matrix format and basic sparse solvers
 */
-#ifndef SLAP_SPARSE
-#define SLAP_SPARSE
 
 
 typedef struct _matsp {
@@ -454,5 +452,3 @@ mat* matsp_gauss_seidel(const matsp *A, const mat *b, TYPE tol, unsigned int max
 	return NULL;
 }
 
-
-#endif /* SLAP_SPARSE */

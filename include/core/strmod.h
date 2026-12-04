@@ -1,8 +1,6 @@
 /*
 	matrix structure modification
 */
-#ifndef SLAP_STRMOD
-#define SLAP_STRMOD
 
 
 mat* mat_remcol(const mat *m, unsigned int col)
@@ -325,5 +323,3 @@ mat *mat_vcat(const mat *m1, const mat *m2)
 }
 
 
-
-#endif // SLAP_STRMOD

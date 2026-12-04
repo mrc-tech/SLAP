@@ -16,8 +16,7 @@ int main()
 	printf(OUTPUT_FORMAT, "TEST 1 :  solve_lu");
 	A = mat_init(3,3, (TYPE[]){1,3,3,4,5,6,7,8,9});
 	b = mat_init(3,1, (TYPE[]){1,1,1});
-	lu = mat_lup_solve(A);
-	x = solve_lu(lu, b);
+	x = solve_lu(A, b);
 	tmp = mat_init(3,1, (double[]){-0.5,0,0.5}); // solution
 	if(mat_equal(x,tmp,1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	printf(OUTPUT_FORMAT, "TEST 2 :");
@@ -32,7 +31,7 @@ int main()
 	A = mat_init(3,3, (TYPE[]){1,2,3,4,5,6,7,8,9}); // nearly singular (UNSTABLE MATRIX)
 	lu = mat_lup_solve(A);
 	if(lu == NULL && slap_errno == SLAP_ERR_SINGULAR) printf("passed\n"); else printf("unstable-> NOT PASSED!!!\n"); // PER FARLO PASSARE DOVREI METTERE "SLAP_MIN_COEF = 1.0e-20"
-	x = solve_lu(lu, b);
+	x = solve_lu(A, b);
 //	mat_print(x);
 	tmp = mat_init(3,1, (double[]){-2,5,1.5}); // solution (MATLAB with RCOND = 1.541976e-18)
 //	if(x == NULL && slap_errno == SLAP_ERR_SINGULAR) printf("passed\n"); else printf("unstable-> NOT PASSED!!!\n"); // PER FARLO PASSARE DOVREI METTERE "SLAP_MIN_COEF = 1.0e-20"

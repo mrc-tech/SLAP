@@ -7,8 +7,6 @@
 		S : k x 1 column vector of non-negative singular values (sorted descending)
 		V : n x k matrix with orthonormal columns
 */
-#ifndef SLAP_SVD
-#define SLAP_SVD
 
 #define SLAP_SVD_MAX_SWEEPS 64
 
@@ -452,4 +450,3 @@ mat* mat_pinv(const mat *A, TYPE tol)
 }
 
 
-#endif /* SLAP_SVD */

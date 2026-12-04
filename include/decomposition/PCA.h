@@ -23,8 +23,6 @@
 	
 	Segno deterministico: normalizzazione convenzionale del segno degli autovettori.
 */
-#ifndef SLAP_PCA
-#define SLAP_PCA
 
 
 typedef struct _mat_pca {
@@ -370,4 +368,3 @@ TYPE mat_pca_reconstruction_mse(const mat *X, const mat *X_hat)
 }
 
 
-#endif /* SLAP_PCA */

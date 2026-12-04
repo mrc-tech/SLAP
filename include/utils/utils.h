@@ -1,4 +1,4 @@
-#ifndef SLAP_UTILS
+#ifndef SLAP_UTILS // non so se viene chiamato piu' volte
 #define SLAP_UTILS
 
 #include <stdio.h> // per "FILE"

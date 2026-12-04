@@ -5,10 +5,6 @@
 	TODO:
 		- extract row/column
 */
-#ifndef SLAP_BASICOPS
-#define SLAP_BASICOPS
-
-
 
 
 void mat_print(const mat* matrix)
@@ -280,6 +276,3 @@ mat* mat_eye(unsigned int size)
 }
 
 
-
-
-#endif // SLAP_BASICOPS

@@ -1,8 +1,6 @@
 /*
 	Eigen-analysis using QR decomposition
 */
-#ifndef SLAP_EIGEN_QR
-#define SLAP_EIGEN_QR
 
 
 mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
@@ -87,4 +85,3 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 }
 
 
-#endif // SLAP_EIGEN_QR

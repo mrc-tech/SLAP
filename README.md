@@ -135,7 +135,7 @@ void main()
 - [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
 - [ ] Sistemare l'ordine e i nomi dei file .h
-	- mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_deomp_lup` da `mat_solve_lup`)
+	- mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_decomp_lup` da `mat_solve_lup`)
 	- potrei anche mettere tutte le routine di soluzione in `mat_solve(M, method)` in cui specifico il metodo di soluzione
 	- per esempio `solvefwd_lup` potrei chiamarlo `mat_solve_L` per la Lower triangular e `mat_solve_U` per la Upper triangular e metterle in un file `solver/solvefwd.h`
 	- modificare il README e il manuale mettendo i nomi corretti e come funzionano

@@ -1,5 +1,3 @@
-#ifndef SLAP_EIGEN_LANCSOZ
-#define SLAP_EIGEN_LANCSOZ
 
 /*
  * Funzione ausiliaria interna: verifica se la matrice sparsa CSR 'A' e' simmetrica.
@@ -465,4 +463,3 @@ mat* matsp_eigen_lanczos(const matsp *A, unsigned int k, unsigned int max_krylov
 	return eigvals;
 }
 
-#endif /* SLAP_EIGEN_LANCSOZ */

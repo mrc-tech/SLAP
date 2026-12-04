@@ -3,9 +3,6 @@
 	data type definition
 	basic type is defined through TYPE preprocessor definition
 */
-#ifndef SLAP_DATATYPE
-#define SLAP_DATATYPE
-
 #include <stdarg.h> // for variable argument list ("va_list")
 
 
@@ -169,6 +166,3 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...)
 #endif
 
 
-
-
-#endif // SLAP_DATATYPE

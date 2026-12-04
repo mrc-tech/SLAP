@@ -1,8 +1,3 @@
-#ifndef SLAP_DEFS
-#define SLAP_DEFS
-
-
-
 #include <float.h> // <-- FONDAMENTALE per i limiti numerici
 
 /* Platform detection */
@@ -70,11 +65,6 @@
 
 
 
-
-#define SWAP(a,b) \
-	TYPE _temp = a; \
-	a = b; \
-	b = _temp;
 
 #define SLAP_SWAP(a, b)         \
 	do {                        \
@@ -195,6 +185,3 @@ void slap_perror(const char *prefix)
 }
 
 //#endif /* SLAP_IMPLEMENTATION */
-
-
-#endif /* SLAP_DEFS */

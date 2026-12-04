@@ -5,8 +5,6 @@
 		A : symmetric positive-definite (SPD) square matrix
 		L : lower triangular matrix with strictly positive diagonal entries
 */
-#ifndef SLAP_CHOLESKY
-#define SLAP_CHOLESKY
 
 
 /*
@@ -122,5 +120,3 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 
 
 
-
-#endif /* SLAP_CHOLESKY */
