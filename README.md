@@ -106,8 +106,8 @@ void main()
 	printf("Solve  A * x = b  for x\n\n");
 	
 	printf("LU(P) decomposition:\n");
-	mat_lup *lu = mat_lup_solve(A); // LU(P) decomposition of matrix A
-	mat* x = solve_lu(lu, b); // solve linear system using LU decomposition
+	mat_lup *lu = mat_decomp_lup(A); // LU(P) decomposition of matrix A
+	mat* x = mat_solve_lu(lu, b); // solve linear system using LU decomposition
 	printf("x =\n"); mat_print(x);
 	
 	printf("\n\n\nGauss elimination of A:\n");
