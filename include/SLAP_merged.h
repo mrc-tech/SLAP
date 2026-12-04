@@ -1126,7 +1126,7 @@ mat *mat_GaussJordan(const mat *m)
 	unsigned int i=0, j=0, k;
 	int pivot;
 	
-	r = mat_copy(m)
+	r = mat_copy(m);
 	if(!r) return NULL;
 	
 	while(j < r->n_cols && i < r->n_rows){
@@ -1258,6 +1258,7 @@ mat_lup* mat_lup_new(mat *L, mat *U, mat *P, unsigned int num_permutations)
 	m->U = U;
 	m->P = P;
 	m->num_permutations = num_permutations;
+	SLAP_SUCCESS();
 	return m;
 }
 
@@ -1610,13 +1611,14 @@ mat_qr* mat_qr_solve(const mat *m)
 		}
 		
 		qr->R->data[k*cols+k] = norm; // R_{k,k} = ||q_k||
-		if(norm < SLAP_ALMOST_ZERO){
-			// Se la colonna e' un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
-			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
-		}else{
-			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
-			for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm;
-		}
+		for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm; // Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
+//		if(norm < SLAP_ALMOST_ZERO){
+//			// Se la colonna e' un vettore nullo, evitiamo NaN e saltiamo la normalizzazione
+//			norm = 1.0; // QUESTO CONTROLLO PENSO SIA SBAGLIATO e comunque anche inutile, perche' gia' lo facciamo prima
+//		}else{
+//			// 2. Normalizzazione della colonna k-esima di Q: q_k = v_k / ||v_k||
+//			for(i=0; i<rows; i++) qr->Q->data[i*cols+k] /= norm;
+//		}
 
 		// 3. Ortogonalizzazione di tutte le colonne successive j contro la colonna ortogonale k
 		for(j=k+1; j<cols; j++){
@@ -1883,7 +1885,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	mat *x, *rv, *p, *Ap; // column vector (all zero)
 	short converged = 0;
 	
-	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum;
+	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
 	
 	if(!A || !b){ SLAP_FAIL(SLAP_ERR_NULL, "mat_conjgrad", "A or b is NULL"); return NULL; }
 	if(A->n_rows == 0 || A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){ SLAP_FAIL(SLAP_ERR_DIM, "mat_conjgrad", "incompatible matrix/vector dimensions"); return NULL; }
@@ -4780,6 +4782,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	TYPE alpha, beta, r_dot_r, r_dot_r_new, p_Ap_dot, sum, norm_b;
 	TYPE *rv, *p, *Ap;
 	mat *x;
+	short converged = 0;
 
 	if(!A || !b){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; } // errore: NULL input
 	if(A->n_rows != A->n_cols || b->n_rows != A->n_rows || b->n_cols != 1){
@@ -4819,7 +4822,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	}
 
 	for(k=0; k<max_iter; k++){ // ciclo di convergenza, fino al massimo delle iterazioni
-		if(SLAP_SQRT(r_dot_r) / norm_b < tol) break; // convergenza
+		if(SLAP_SQRT(r_dot_r) / norm_b < tol) { converged = 1; break; } // convergenza
 
 		/* Prodotto sparso Ap = A * p in O(nnz) */
 		for(r=0; r<n; r++){
@@ -4833,12 +4836,9 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 		p_Ap_dot = (TYPE)0.0;
 		for(i=0; i<n; i++) p_Ap_dot += p[i] * Ap[i];
 
-		if(SLAP_FABS(p_Ap_dot) < SLAP_ALMOST_ZERO){
-			mat_free(x);
-			free(rv);
-			free(p);
-			free(Ap);
-			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: matrice singolare?
+		if(p_Ap_dot <= SLAP_ALMOST_ZERO){
+			mat_free(x); free(rv); free(p); free(Ap);
+			SLAP_SET_ERR(SLAP_ERR_NOT_SPD);
 			return NULL;
 		}
 
@@ -4851,7 +4851,7 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 			r_dot_r_new += rv[i] * rv[i];
 		}
 
-		if(SLAP_SQRT(r_dot_r_new) / norm_b < tol) break; // test convergenza
+		if(SLAP_SQRT(r_dot_r_new) / norm_b < tol){ converged = 1; break; } // test convergenza
 
 		beta = r_dot_r_new / r_dot_r; // rapporto tra norma nuova e vecchia
 		for(i=0; i<n; i++) p[i] = rv[i] + beta * p[i];
@@ -4861,7 +4861,8 @@ mat* matsp_conjgrad(const matsp *A, const mat *b, TYPE tol, unsigned int max_ite
 	free(rv);
 	free(p);
 	free(Ap);
-	SLAP_SET_ERR(SLAP_OK);
+	if(!converged) SLAP_SET_ERR(SLAP_ERR_CONVERGENCE);
+	else SLAP_SET_ERR(SLAP_OK);
 	return x;
 }
 

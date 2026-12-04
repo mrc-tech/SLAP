@@ -16,27 +16,29 @@ int main()
 	
 	
 	
-	printf("mat_det              : ");
+	printf("%-25s : ", "mat_det");
 	A = mat_init(3,3, (TYPE[]){1,3,3,4,5,6,7,8,9});
 	if(fabs(mat_det(A) - 6) < 1e-10) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("%-25s : ", " ");
 	A = mat_init(3,3, (TYPE[]){1.,1/2.,1/3.,1/2.,1/3.,1/4.,1/3.,1/4.,1/5.}); // matrice di Hilbert, instabile (det = 1/2160)
-	if(fabs(mat_det(A) - 1/2160.) < 1e-10) printf("                     : passed\n"); else printf("                : NOT PASSED!!!\n");
+	if(fabs(mat_det(A) - 1/2160.) < 1e-10) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("%-25s : ", " ");
 	A = mat_init(3,3, (TYPE[]){1,1,1,1,1.0001,1,1,1,1.0001}); // matrice quasi instabile (det approx. 1e-8)
-	if(fabs(mat_det(A) - 1e-8) < 1e-15) printf("                     : passed\n"); else printf("                  : NOT PASSED!!!\n");
+	if(fabs(mat_det(A) - 1e-8) < 1e-15) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
-	printf("mat_inv              : ");
+	printf("%-25s : ", "mat_inv");
 	A = mat_init(3,3, (TYPE[]){0,1,0,0,0,1,1,0,0});
 	B = mat_init(3,3, (TYPE[]){0,0,1,1,0,0,0,1,0});
 	if(mat_equal(mat_inv(A),B,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("                     : ");
+	printf("%-25s : ", "                     : ");
 	A = mat_init(3,3, (TYPE[]){1,2,3,2,4.1,6,3,6,9.1}); // matrice quasi singolare
 	B = mat_init(3,3, (TYPE[]){131,-20,-30,-20,10,0,-30,0,10}); // valori maggiori denotano una instabilita'
 	if(mat_equal(mat_inv(A),B,1e-10)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("                     : ");
+	printf("%-25s : ", "                     : ");
 	A = mat_init(3,3, (TYPE[]){1.,1/2.,1/3.,1/2.,1/3.,1/4.,1/3.,1/4.,1/5.}); // matrice quasi singolare (Hilbert)
 	B = mat_init(3,3, (TYPE[]){9,-36,30,-36,192,-180,30,-180,180});
 	if(mat_equal(mat_inv(A),B,1e-10)) printf("passed\n"); else printf("NOT PASSED!!!\n");
-	printf("                     : ");
+	printf("%-25s : ", "                     : ");
 	A = mat_init(3,3, (TYPE[]){1,1,1,1,1.0001,1,1,1,1.0001}); // altro esempio difficile
 	B = mat_init(3,3, (TYPE[]){20001,-10000,-10000,-10000,10000,0,-10000,0,10000});
 	if(mat_equal(mat_inv(A),B,1e-8)) printf("passed\n"); else printf("NOT PASSED!!!\n");
@@ -44,7 +46,7 @@ int main()
 	
 	
 
-	printf("Hilbert 5x5 inv      : ");
+	printf("%-25s : ", "Hilbert 5x5 inv");
 	H = mat_new(5, 5);
 	for(r = 0; r < 5; r++)
 		for(c = 0; c < 5; c++)
@@ -59,7 +61,7 @@ int main()
 	});
 	if(mat_equal(mat_inv(H), H_inv, 1e-5)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 
-	printf("Hilbert 5x5 LU       : ");
+	printf("%-25s : ", "Hilbert 5x5 LU");
 	x_exact = mat_init(5, 1, (TYPE[]){1, 1, 1, 1, 1});
 	b = mat_mul(H, x_exact);
 	lu = mat_lup_solve(H);
@@ -67,13 +69,13 @@ int main()
 	if(mat_equal(x, x_exact, 1e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_lup_free(lu); mat_free(x);
 
-	printf("Hilbert 5x5 QR       : ");
-	qr = mat_qr_solve(H);
+	printf("%-25s : ", "Hilbert 5x5 QR");
+	qr = mat_qr_solve(H); // per Modified Gram-Schmidt su Hilbert 5x5 ($\kappa(H_5) \approx 4.8 \times 10^5$, errore atteso $\approx 10^{-7}$)
 	x = mat_solve_qr(qr, b);
-	if(mat_equal(x, x_exact, 1e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	if(mat_equal(x, x_exact, 1e-5)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_qr_free(qr); mat_free(x); mat_free(b); mat_free(x_exact); mat_free(H); mat_free(H_inv);
 
-	printf("Zero first pivot     : ");
+	printf("%-25s : ", "Zero first pivot");
 	A = mat_init(3, 3, (TYPE[]){0, 1, 2, 1, 2, 3, 4, 5, 7}); // det = -1, ma A[0][0] = 0
 	b = mat_init(3, 1, (TYPE[]){5, 9, 23});
 	x_exact = mat_init(3, 1, (TYPE[]){1, 1, 2});
@@ -82,26 +84,29 @@ int main()
 	if(fabs(mat_det(A) - (-1.0)) < 1e-12 && mat_equal(x, x_exact, 1e-12)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_lup_free(lu); mat_free(A); mat_free(b); mat_free(x); mat_free(x_exact);
 
-	printf("Not SPD (Cholesky)   : ");
+	printf("%-25s : ", "Not SPD (Cholesky)");
 	A = mat_init(2, 2, (TYPE[]){2, 3, 3, 2}); // simmetrica ma indefinita (autovalori 5 e -1)
 	if(mat_chol_solve(A) == NULL) printf("passed\n"); else printf("NOT PASSED!!!\n");
 
-	printf("Not SPD (conjgrad)   : ");
+	printf("%-25s : ", "Not SPD (conjgrad)");
 	b = mat_init(2, 1, (TYPE[]){1, 1});
+	if(mat_conjgrad(A, b) == NULL) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf("%-25s : ", "  ");
+	b = mat_init(2, 1, (TYPE[]){1,-1});
 	if(mat_conjgrad(A, b) == NULL) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(A); mat_free(b);
 
-	printf("Norm overflow        : ");
+	printf("%-25s : ", "Norm overflow");
 	v = mat_init(2, 1, (TYPE[]){3e200, 4e200});
 	if(fabs(mat_l2norm(v) - 5e200) < 1e186) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(v);
 
-	printf("Norm underflow       : ");
+	printf("%-25s : ", "Norm underflow");
 	v = mat_init(2, 1, (TYPE[]){3e-200, 4e-200});
 	if(fabs(mat_l2norm(v) - 5e-200) < 1e-214) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_free(v);
 
-	printf("Mul rect 130x70x95   : ");
+	printf("%-25s : ", "Mul rect 130x70x95");
 	M1 = mat_new(130, 70);
 	M2 = mat_new(70, 95);
 	for(r = 0; r < 130; r++)

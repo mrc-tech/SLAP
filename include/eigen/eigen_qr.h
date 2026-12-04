@@ -33,7 +33,9 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 		aggiunge lo shift di Rayleigh ($\mu = A_{n-1, n-1}$): sottrae $\mu I$ prima della QR 
 		e lo riaggiunge dopo R * Q. Questo mantiene il codice semplicissimo ma velocizza 
 		nettamente la convergenza sugli autovalori reali.*/
-		mu = A->data[(n - 1) * n + (n - 1)];
+		// + exceptional shift su diagonale nulla
+		mu = A->data[(n-1)*n+(n-1)];
+		if(i>0 && (i%10)==0 && SLAP_FABS(mu) <= tol) mu = SLAP_FABS(A->data[(n-1)*n+(n-2)]) + (TYPE)0.5;
 		for(r=0; r<n; r++) A->data[r*n+r] -= mu;
 		
 		qr = mat_qr_solve(A);

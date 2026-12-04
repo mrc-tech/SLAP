@@ -91,7 +91,8 @@ mat_qr* mat_qr_solve(const mat *m)
 	// R e' una matrice triangolare superiore.
 	// Nota: idealmente R per una decomposizione "thin" e' di dimensioni (n_cols x n_cols).
 	// Mantengo le dimensioni originali per non rompere il resto del tuo codice.
-	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
+//	qr->R = mat_new(m->n_rows, m->n_cols); // mat_new(cols, cols) ???
+	qr->R = mat_new(cols, cols); // NEI CALCOLI SUCCESSIVI ASSUME R QUADRATA, MA SARA' CORRETTO?????
 	if(!qr->Q || !qr->R){ mat_qr_free(qr); return NULL; }
 	
 	// Modified Gram-Schmidt (MGS) Algorithm
