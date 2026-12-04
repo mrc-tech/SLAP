@@ -134,6 +134,11 @@ void main()
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
 - [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
+- [ ] Sistemare l'ordine e i nomi dei file .h
+	- mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_deomp_lup` da `mat_solve_lup`)
+	- potrei anche mettere tutte le routine di soluzione in `mat_solve(M, method)` in cui specifico il metodo di soluzione
+	- per esempio `solvefwd_lup` potrei chiamarlo `mat_solve_L` per la Lower triangular e `mat_solve_U` per la Upper triangular e metterle in un file `solver/solvefwd.h`
+	- modificare il README e il manuale mettendo i nomi corretti e come funzionano
 - [ ] benchmark
 	- [x] confronto con Python/Scipy
 	- [ ] confronto con LAPACK
