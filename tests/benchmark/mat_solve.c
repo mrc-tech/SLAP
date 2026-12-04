@@ -7,7 +7,7 @@ LUP (mat_decomp_lup) — veloce, stabile grazie al pivoting parziale scalato,
 ottimo compromesso generale.
 
 Matrice rettangolare ($m \neq n$) o quasi singolare / rango incompleto: 
-SVD (mat_svd_solve) — è l'unica che non fallisce mai anche quando la matrice è singolare, 
+SVD (mat_decomp_svd) — è l'unica che non fallisce mai anche quando la matrice è singolare, 
 restituendo la soluzione ai minimi quadrati di norma minima.
 
 Matrice di grandi dimensioni molto sparsa (es. $N > 5000$ con pochi elementi non nulli): 
@@ -146,7 +146,7 @@ static double measure_solver(int method_id, const mat *A, const mat *b,
 				break;
 			}
 			case 4: {
-				mat_svd *svd = mat_svd_solve(A);
+				mat_svd *svd = mat_decomp_svd(A);
 				x = mat_solve_svd(svd, b, 0.0);
 				mat_svd_free(svd);
 				break;

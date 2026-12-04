@@ -14,7 +14,7 @@ int main()
 	
 	mat *A = mat_init(3, 2, a_data);
 	mat *b = mat_init(3, 1, b_data);
-	mat_svd *svd = mat_svd_solve(A);
+	mat_svd *svd = mat_decomp_svd(A);
 	
 	if (svd != NULL) {
 		/* Valori singolari in ordine decrescente */
@@ -44,7 +44,7 @@ int main()
 	};
 	
 	A = mat_init(2, 3, c_data);
-	svd = mat_svd_solve(A);
+	svd = mat_decomp_svd(A);
 	
 	mat_print(svd->S); printf("\n");
 	mat_print(svd->U); printf("\n");

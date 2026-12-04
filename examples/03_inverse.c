@@ -17,8 +17,8 @@ int main()
 	printf("Solve  A * x = b  for x\n\n");
 	
 	printf("LU(P) decomposition:\n");
-	mat_lup *lu = mat_lup_solve(A);
-	x = solve_lu(lu, b);
+	mat_lup *lu = mat_decomp_lup(A);
+	x = solve_lu(A, b);
 	printf("x =\n"); mat_print(x);
 	
 //	A = mat_init(2,2, (TYPE[]){4,1,1,3});
@@ -35,14 +35,14 @@ int main()
          0         0   -0.3982
 */
 	printf("\nQR decomposition:\nA=Q*R\n");
-	mat_qr *qr = mat_qr_solve(A);
+	mat_qr *qr = mat_decomp_qr(A);
 	printf("Q = \n"); mat_print(qr->Q);
 	printf("R = \n"); mat_print(qr->R);
 	
 	
 	printf("Example (Wikipedia):\n");
 	A = mat_init(3,3, (TYPE[]){12,-51,4,6,167,-68,-4,24,-41});
-	qr = mat_qr_solve(A);
+	qr = mat_decomp_qr(A);
 	printf("Q =\n"); mat_print(qr->Q);
 	printf("R =\n"); mat_print(qr->R);
 	

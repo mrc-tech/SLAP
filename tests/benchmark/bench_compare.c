@@ -139,14 +139,14 @@ int main(int argc, char **argv) {
         /* 2. LUP + SOLVE */
         err = -1.0;
         {
-            mat_lup *lu = mat_lup_solve(A);
+            mat_lup *lu = mat_decomp_lup(A);
             mat *x = mat_solve_lup(lu, b);
             err = rel_residual(A, x, b);
             mat_free(x); mat_lup_free(lu);
         }
         for (r = 0; r < reps; r++) {
             t0 = now_sec();
-            mat_lup *lu = mat_lup_solve(A);
+            mat_lup *lu = mat_decomp_lup(A);
             mat *x = mat_solve_lup(lu, b);
             times[r] = (now_sec() - t0) * 1e3;
             mat_free(x); mat_lup_free(lu);
@@ -198,11 +198,11 @@ int main(int argc, char **argv) {
         /* 6. SVD (limitata a N <= 150 per evitare tempi lunghi con Jacobi) */
         if (n <= 150) {
             int svd_reps = (n <= 50) ? 9 : 3;
-            mat_svd *w = mat_svd_solve(A);
+            mat_svd *w = mat_decomp_svd(A);
             mat_svd_free(w);
             for (r = 0; r < svd_reps; r++) {
                 t0 = now_sec();
-                mat_svd *svd = mat_svd_solve(A);
+                mat_svd *svd = mat_decomp_svd(A);
                 times[r] = (now_sec() - t0) * 1e3;
                 mat_svd_free(svd);
             }

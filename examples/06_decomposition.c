@@ -16,8 +16,8 @@ int main()
 	mat *L = mat_decomp_Chol(A);
 	
 	if (L != NULL) {
-		mat *x = mat_solve_chol(L, b);
-		TYPE detA = mat_chol_det(L);
+		mat *x = mat_solve_Chol(L, b);
+		TYPE detA = mat_det_Chol(L);
 	
 		mat_print(L);
 		mat_print(x);
