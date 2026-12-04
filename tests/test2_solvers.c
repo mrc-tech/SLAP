@@ -4,7 +4,7 @@
 
 int main()
 {
-	mat *A, *x, *b ,*L;
+	mat *A, *B, *x, *b ,*L;
 	mat_lup *lu;
 	mat *tmp;
 	mat *Q_t, *I, *pinv, *ABA;
@@ -59,6 +59,14 @@ int main()
 	b = mat_init(3, 1, (TYPE[]){-68,-191,364});
 	x = mat_init(3, 1, (TYPE[]){1,-2,3});
 	if(mat_equal(mat_solve_Chol(L,b),x,1e-15)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	
+	
+	printf(OUTPUT_FORMAT, "mat_ref (zero)");
+	A = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
+	B = mat_init(2,3, (TYPE[]){0,0,0,0,0,0});
+	if(mat_equal(mat_ref(A),B,1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	printf(OUTPUT_FORMAT, "mat_ref (eye)");
+	if(mat_equal(mat_ref(mat_eye(3)),mat_eye(3),1e-30)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
 	
 	printf(OUTPUT_FORMAT, "mat_decomp_qr (3x3)");
@@ -168,7 +176,7 @@ int main()
 	
 	
 	mat_free(pinv); mat_free(ABA); mat_free(tmp);
-	mat_free(A); mat_free(x); mat_free(b); mat_lup_free(lu);
+	mat_free(A); mat_free(B); mat_free(x); mat_free(b); mat_lup_free(lu);
 	mat_free(L);
 //	printf("\npress a key to exit...");
 //	getch();
