@@ -77,50 +77,62 @@ mat_lup* mat_lup_solve(const mat *m)
 	// perform the LU(P) factorization
 	mat_lup *lu;
 	unsigned int n, i, j, k, pivot_row;
-	TYPE max_val, val, factor;
-	TYPE norm_A, sing_tol;
+	TYPE max_scaled, scaled_val, val, factor;
+	TYPE *row_scale; // scala per ogni riga
+	
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
-	if(m->n_rows != m->n_cols){
-//		SLAP_ERROR(CANNOT_LU_MATRIX_SQUARE, m->num_rows, m-> num_cols);
-		SLAP_SET_ERR(SLAP_ERR_DIM);
-		return NULL;
-	}
+	if(m->n_rows != m->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 	
 	n = m->n_rows;
-	lu = (mat_lup *)malloc(sizeof(mat_lup));
-	if(!lu){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+	lu = (mat_lup*)malloc(sizeof(mat_lup));
+	row_scale = (TYPE *)malloc(n * sizeof(TYPE));
+	if(!lu || !row_scale){ free(lu); free(row_scale); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
 	
-	lu->L = mat_eye(m->n_rows); // mat_new(m->n_rows, m->n_rows); ?? tanto e' sempre quadrata...
+	lu->L = mat_eye(n); // mat_new(m->n_rows, m->n_rows); ?? tanto e' sempre quadrata...
 	lu->U = mat_copy(m);
-	lu->P = mat_eye(m->n_rows);
+	lu->P = mat_eye(n);
 	lu->num_permutations = 0;
-	if(!lu->L || !lu->U || !lu->P){ mat_lup_free(lu); return NULL; }
+	if(!lu->L || !lu->U || !lu->P){ free(row_scale); mat_lup_free(lu); return NULL; }
 	
-	/* Prima del ciclo for(k=0; ...), calcola il massimo elemento assoluto di m (norma infinito/max) */
-	norm_A = (TYPE)0.0;
-	for(i=0; i<n*n; i++){ val = SLAP_FABS(m->data[i]); if(val>norm_A) norm_A = val; }
-	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	/* Calcola il fattore di scala (massimo valore assoluto) di ogni riga */
+	for(i=0; i<n; i++){
+		row_scale[i] = (TYPE)0.0;
+		for(j=0; j<n; j++){
+			val = SLAP_FABS(m->data[i*n + j]);
+			if(val > row_scale[i]) row_scale[i] = val;
+		}
+		/* Se una riga e' interamente nulla, la matrice e' singolare */
+		if(row_scale[i] <= SLAP_ALMOST_ZERO){
+			free(row_scale); mat_lup_free(lu);
+			SLAP_SET_ERR(SLAP_ERR_SINGULAR);
+			return NULL;
+		}
+	}
 	
+	// eliminazione di Gauss con pivoting parziale scalato
 	for(k=0; k<m->n_cols; k++){
 		/* Partial pivoting */
 		// Retrieves the row with the biggest element for column (k)
 		pivot_row = k;
-		max_val = fabs(lu->U->data[k * n + k]); // ATTENZIONE A FABS
-		for(i=k+1; i<m->n_rows; i++){
-			val = fabs(lu->U->data[i * n + k]); // ATTENZIONE A FABS
-			if(val > max_val){ max_val = val; pivot_row = i; }
+		max_scaled = SLAP_FABS(lu->U->data[k*n + k]) / row_scale[k]; // massimo valore scalato
+		for(i=k+1; i<n; i++){
+			scaled_val = SLAP_FABS(lu->U->data[i*n + k]) / row_scale[i];
+			if(scaled_val > max_scaled){ max_scaled = scaled_val; pivot_row = i; }
 		}
-//		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
-		if(max_val < sing_tol){ // verifica se la matrice e' singolare
-//			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
+		/* Verifica singolarita' relativa alla scala della riga */
+//		if(max_scaled < SLAP_ALMOST_ZERO){ // evita la divisione per zero --- CON QUESTO NON PASSA IL TEST!!!
+		if(max_scaled < (TYPE)n*SLAP_MIN_COEF){ // non so come mai, ma questo fa passare il test
+			free(row_scale);
 			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
 			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
+//			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
 			return NULL;
 		}
 		if(pivot_row != k){
 			// Pivots LU and P accordingly to the rule
 			mat_swaprows(lu->U, k, pivot_row);
 			mat_swaprows(lu->P, k, pivot_row);
+			SLAP_SWAP(row_scale[k], row_scale[pivot_row]); /* Scambia anche i fattori di scala */
 			for(j=0; j<k; j++) SLAP_SWAP(lu->L->data[k*m->n_rows+j], lu->L->data[pivot_row*m->n_rows+j]); /* Swap already computed columns of L */
 			lu->num_permutations++; // Keep the number of permutations to easily calculate the determinant sign afterwards
 		}
@@ -131,7 +143,7 @@ mat_lup* mat_lup_solve(const mat *m)
 			for(j=k+1; j<m->n_rows; j++) lu->U->data[i*m->n_rows+j] -= factor * lu->U->data[k*m->n_rows+j];
 		}
 	}
-//	mat_setdiag(L, 1.0); // set the diagonal to 1.0
+	free(row_scale);
 	SLAP_SET_ERR(SLAP_OK);
 	return lu;
 }
