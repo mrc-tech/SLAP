@@ -34,8 +34,9 @@ All the functions that return a matrix allocate new memory for the returned matr
 | `t = mat_trace(A)` | return the trace of $\mathbf{A}$ | $a = tr(\mathbf{A}) = \sum_{i=1}^{min(n,m)} A_{ii}$ |
 | `I = mat_eye(n)` | create an $n\times n$ identity matrix | |
 | `U = mat_GaussJordan(A)` | transform matrix $\mathbf{A}$ in row echelon form $\mathbf{U}$ (upper triangular) via Gauss elimination | |
-| `LUP = mat_lup_solve(A)` | find the LU(P) decomposition of $\mathbf{A}$; $\mathbf{L}$ is a lower triangular, $\mathbf{U}$ an upper triangular and $\mathbf{P}$ a permutation matrix (return a `lup` struct) | $\{\mathbf{L},\mathbf{U},\mathbf{P}\}\gets\mathbf{A}\quad$ $\mathbf{P}\mathbf{A}=\mathbf{L}\mathbf{U}$ |
-| `QR = mat_qr_solve(A)` | find the QR decomposition of $\mathbf{A}$; $\mathbf{Q}$ is a orthogonal, $\mathbf{R}$ an upper triangular matrix (return a `qr` struct) | $\{\mathbf{Q},\mathbf{R}\}\gets\mathbf{A}\quad$ $\mathbf{A}=\mathbf{Q}\mathbf{R}$ |
+| `LUP = mat_decomp_lup(A)` | find the LU(P) decomposition of $\mathbf{A}$; $\mathbf{L}$ is a lower triangular, $\mathbf{U}$ an upper triangular and $\mathbf{P}$ a permutation matrix (return a `lup` struct) | $\{\mathbf{L},\mathbf{U},\mathbf{P}\}\gets\mathbf{A}\quad$ $\mathbf{P}\mathbf{A}=\mathbf{L}\mathbf{U}$ |
+| `QR = mat_decomp_qr(A)` | find the QR decomposition of $\mathbf{A}$; $\mathbf{Q}$ is a orthogonal, $\mathbf{R}$ an upper triangular matrix (return a `qr` struct) | $\{\mathbf{Q},\mathbf{R}\}\gets\mathbf{A}\quad$ $\mathbf{A}=\mathbf{Q}\mathbf{R}$ |
+| `USV = mat_decomp_svd(A)` | find the Singular Value Decomposition of $\mathbf{A}$ of dimension $m \times n$; $\mathbf{U}$ is a $m \times m$ unitary matrix, $\mathbf{V}$ is a $n \times n$ unitary matrix (and $\mathbf{V}^*$ is the conjugate transpose of $\mathbf{V}$), $\mathbf{S}$ is a $m \times n$ diagonal matrix with non-negative real numbers on the diagonal (return a `mat_svd` struct) | $\{\mathbf{U},\mathbf{S},\mathbf{V}\}\gets\mathbf{A}\quad$ $\mathbf{A}=\mathbf{U}\mathbf{S}\mathbf{V}^*$ |
 | `a = eigen_qr(A,tol,max_iter)` | calculate eigenvalues of $\mathbf{A}$ with QR decomposition and put the result in $\mathbf{a}$. Approximate the solution between tolerance `tol` and maximum number of steps `max_iter` | |
 | `a = eigen_power_method(A,eigv,tol,max_iter)` | calculate eigenvalues of $\mathbf{A}$ with power iteration method and put the result in $\mathbf{a}$. Evaluates also eigenvector `eigv`. Approximate the solution between tolerance `tol` and maximum number of steps `max_iter` | |
 | `mat_print(A)` | print matrix $\mathbf{A}$ | |
@@ -129,16 +130,17 @@ void main()
 
 # ToDo
 <!--  v0.3-beta  to  v0.4-beta  -->
-- [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi)
-- [ ] mettere ifndef in SLAP.h, in maniera tale che non devo rifarlo per tutti i file header che includo all'interno?
+- [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi) solamente per major e minor
+- [x] mettere ifndef in SLAP.h, in maniera tale che non devo rifarlo per tutti i file header che includo all'interno?
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
 - [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
 - [ ] Sistemare l'ordine e i nomi dei file .h
-	- mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_decomp_lup` da `mat_solve_lup`)
-	- potrei anche mettere tutte le routine di soluzione in `mat_solve(M, method)` in cui specifico il metodo di soluzione
-	- per esempio `solvefwd_lup` potrei chiamarlo `mat_solve_L` per la Lower triangular e `mat_solve_U` per la Upper triangular e metterle in un file `solver/solvefwd.h`
-	- modificare il README e il manuale mettendo i nomi corretti e come funzionano
+	- [x] separare le cartelle dei solutori e la scomposizione delle matrici
+	- [x] mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_decomp_lup` da `mat_solve_lup`)
+	- [ ] potrei anche mettere tutte le routine di soluzione in `mat_solve(M, method)` in cui specifico il metodo di soluzione
+	- [ ] per esempio `solvefwd_lup` potrei chiamarlo `mat_solve_L` per la Lower triangular e `mat_solve_U` per la Upper triangular e metterle in un file `solver/solvefwd.h`
+	- [ ] modificare il README e il manuale mettendo i nomi corretti e come funzionano (pensando bene alla API)
 - [ ] benchmark
 	- [x] confronto con Python/Scipy
 	- [ ] confronto con LAPACK
@@ -146,8 +148,6 @@ void main()
 	- [ ] confronto tra versioni
 		- aggiungere controlli su altre funzioni (ripensare meglio)
 	- [ ] aggiungere confronti sulle matrici sparse
-- [ ] Aggiornare il README con le funzioni nuove (pensando bene alla API)
-	- `mat_lup_solve` potrei chiamarlo `mat_decomp_lup` per indicare che non risolve, ma fa la decomposizione della matrice. Ugualmente anche per le altre decomposizioni. Questo mi permetterebbe di mettere i file per la decomposizione delle matrici nella cartella corretta, invece che in "solve".
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
