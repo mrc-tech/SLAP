@@ -79,6 +79,7 @@ mat_lup* mat_lup_solve(const mat *m)
 	unsigned int n, i, j, k, pivot_row;
 	TYPE max_scaled, scaled_val, val, factor;
 	TYPE *row_scale; // scala per ogni riga
+	TYPE norm_A, sing_tol; // per la tolleranza
 	
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
 	if(m->n_rows != m->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
@@ -109,6 +110,11 @@ mat_lup* mat_lup_solve(const mat *m)
 		}
 	}
 	
+	/* Prima del ciclo for(k=0; ...), calcola il massimo elemento assoluto di m (norma infinito/max) */
+	norm_A = (TYPE)0.0;
+	for(i=0; i<n; i++) for(j=0; j<n; j++){ val = SLAP_FABS(m->data[j*n+i]) / row_scale[i]; if(val>norm_A) norm_A = val; }
+	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
+	
 	// eliminazione di Gauss con pivoting parziale scalato
 	for(k=0; k<m->n_cols; k++){
 		/* Partial pivoting */
@@ -121,7 +127,8 @@ mat_lup* mat_lup_solve(const mat *m)
 		}
 		/* Verifica singolarita' relativa alla scala della riga */
 //		if(max_scaled < SLAP_ALMOST_ZERO){ // evita la divisione per zero --- CON QUESTO NON PASSA IL TEST!!!
-		if(max_scaled < (TYPE)n*SLAP_MIN_COEF){ // non so come mai, ma questo fa passare il test
+//		if(max_scaled < (TYPE)n*SLAP_MIN_COEF){ // non so come mai, ma questo fa passare il test MI SA CHE ERA MEGLIO PRIMA
+		if(max_scaled < sing_tol){ // questo controllo mi sembra il migliore.
 			free(row_scale);
 			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
 			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
