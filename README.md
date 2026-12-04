@@ -131,20 +131,15 @@ void main()
 
 
 # ToDo
-<!--  v0.3-beta  to  v0.4-beta  -->
+<!--  v0.4-beta  to  v0.5-beta  -->
 - [ ] seguire il *Semantic Versioning* (semver.org) (dalla versione 1.0 in poi) solamente per major e minor
-- [x] mettere ifndef in SLAP.h, in maniera tale che non devo rifarlo per tutti i file header che includo all'interno?
 - [ ] Crash su input NULL o allocazione fallita in varie funzioni: mancano i controlli iniziali (if (!m), if (!A || !b), if (!u || !v)) e i controlli dopo mat_new in mat_conjgrad, mat_get_diag, mat_new_diag, mat_cathor, mat_catver, mat_mul_Hadamard_r, mat_norm_col, mat_norm_row, vec_prod e eigen_power_method.
-- [x] Plotter BIL per visualizzare le sezioni della libreria single-header
 - [ ] Migliorare i benchmark: provare altre librerie e fare piu' confronti
 - [ ] Sistemare l'ordine e i nomi dei file .h
-	- [x] separare le cartelle dei solutori e la scomposizione delle matrici
-	- [x] mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_decomp_lup` da `mat_solve_lup`)
 	- [ ] potrei anche mettere tutte le routine di soluzione in `mat_solve(M, method)` in cui specifico il metodo di soluzione
 	- [ ] per esempio `solvefwd_lup` potrei chiamarlo `mat_solve_L` per la Lower triangular e `mat_solve_U` per la Upper triangular e metterle in un file `solver/solvefwd.h`
 	- [ ] modificare il README e il manuale mettendo i nomi corretti e come funzionano (pensando bene alla API)
 - [ ] benchmark
-	- [x] confronto con Python/Scipy
 	- [ ] confronto con LAPACK
 	- [ ] confronto con Eigen
 	- [ ] confronto tra versioni
@@ -153,7 +148,6 @@ void main()
 - [ ] **CORE**
 	- [ ] BTC++ `mat_init_DOS`
 		- [ ] Pericolo di crash con mat_init_DOS: in C gli argomenti variadici float vengono promossi automaticamente a double sullo stack; se un domani TYPE fosse float, va_arg(valist, TYPE) provoca undefined behavior (su GCC moderno inserisce direttamente un'istruzione di trap).
-	- [x] error handling
 	- [ ] `push_back()` like `vector<TYPE>` for vectors (column or row matrices)
 	- [ ] `__attribute__((cleanup(mat_free)))` prima della definizione delle matrici che devono auto-eliminarsi? (NON COMPATIBILE CON DOS)
 	- [ ] capire se i vettori colonna in _row-major_ li mette comunque in posti contigui nella RAM (fare un test vedendo i puntatori ai valori). *Mi pare che sia cosi'!*
@@ -161,43 +155,27 @@ void main()
 	- [ ] Mettere, con `SLAP_IMPLEMENTATION` l'implementazione delle funzioni separate dalle dichiarazioni? Non so come mai dovrei fare questa cosa... (vedere quello che mi aveva consigliato Gemini il 01/12/2026)
 		- [ ] Definizione globale di slap_errno nell'header: int slap_errno = SLAP_OK; senza #ifdef SLAP_IMPLEMENTATION (insieme alle funzioni non-SLAP_INLINE) impedisce di includere SLAP.h in più di un file .c nello stesso progetto (errore di multiple definition al linker)
 - [ ] **BASIC OPERATIONS**
-	- [x] multiplication
-		- [x] Strassen
 	- [ ] ...
 - [ ] **DECOMPOSITION**
 	- [ ] QR
 		- [ ] Householder method <!-- numericamente superiore a MGS (Gram-Schmidt modificato) -->
 		- [ ] Gibs rotations? Rotazioni di Givens? <!-- Sono eccellenti per annullare singoli elementi (utili per matrici sparse o a banda), ma per matrici dense piene, Householder richiede meno operazioni matematiche (Flops). -->
 		- [ ] Dimensioni incoerenti di qr->R: mat_qr_solve alloca R come m->n_rows x m->n_cols, ma poi la indicizza ovunque con passo cols `(k * cols + j)`. Su una matrice rettangolare 5 x 3 spreca memoria e rompe mat_mul(qr->Q, qr->R) (che fallisce perché Q è 5 x 3 e R è 5 x 3 invece di 3 x 3). Alloca qr->R = mat_new(cols, cols);
-	- [x] LUp: updated with scale on rows
-	- [x] Cholesky factorization
-	- [x] Singular Value Decomposition (SVD)
-		- [x] Rango numerico tramite SVD
-	- [x] Principal Component Analysis (PCA)
 	- [ ] ...
 - [ ] **SOLVER**
 	- [ ] controllare la stabilità (e la velocità)
 	- [ ] LU decomposition
 		- [ ] use Cholesky factorialization for positive definite matrix to improve speed
-	- [x] QR decomposition
-		- [x] devo solamente implementare la routine che risolve il sistema
 	- [ ] iterative algorithms (for large scale problems)
 		- [ ] Jacobi iterative method
 		- [ ] Gauss-Seidel iterative method
 		- [ ] Successive over Relaxation SOR method
 		- [ ] Bi-conjugate gradient
-	- [x] Conjugate Gradient: control if matrix is SPD
 - [ ] **EIGEN**
 	- [ ] QR decomposition
 		- [ ] valori di default per tolleranza e massimo numero di iterazioni
 		- [ ] forma di Hessenberg per aumentare l'efficienza <!-- Prima di avviare il ciclo QR, usa Householder per ridurre la matrice originale in forma di Hessenberg superiore (zeri sotto la prima sotto-diagonale). Una matrice di Hessenberg conserva questa forma attraverso le iterazioni QR, abbassando il costo iterativo da O(n^4) a O(n^3) -->
 		- [ ] implicit QR algorithm? <!-- Se non implementi uno "Shift" (es. Wilkinson Shift), l'algoritmo QR standard potrebbe convergere così lentamente da sembrare bloccato. Sottraendo una costante sI prima di QR accelera enormemente la convergenza. -->
-		- [x] Valori di default per tolleranza/iterazioni e shift di Rayleigh in eigen_qr (eigen_qr.h)
-	- [x] inverse method
-	- [x] subspace itereration
-		- [x] test sugli autovalori
-		- [x] il test sugli autovettori non passa al 100%
-		- [x] controllo sulla matrice $S$ per calcolare gli autovalori in casi (+lam -lam)
 - [ ] **ADVANCED OPERATIONS**
 	- [ ] determinant
 		- [ ] Sviluppo di Laplace
@@ -206,14 +184,11 @@ void main()
 		- [ ] Fast matrix multiplication
 	- [ ] inverse
 		- [ ] matrice aggiunta e determinante
-		- [x] pseudoinversa di Moore-Penrose (aggiunta in `SVD`)
 	- [ ] positive defined check
 		- [ ] Eigenvalues? <!-- in realta' e' lento in questo modo. Usare altri metodi -->
-		- [x] Cholesky
 		- [ ] altri metodi definiti nei video Youtube?
 	- [ ] exponent
 	- [ ] norms
-		- [ ] mat_norm_Frobenius ha ancora memory leak e formula errata: fa tmp = mat_transpose(m); tmp = mat_mul(m, tmp); perdendo il primo puntatore, esegue un prodotto $O(n^3)$ inutile e restituisce $\Vert{}A\Vert{}_F^2$ invece della radice quadrata. Va sostituita con un ciclo lineare $O(n^2)$ su m->data e sqrt(sum).
 	- [ ] least squares (_example_)
 	- [ ] order of a matrix
 	- [ ] conjugate matrix
@@ -232,13 +207,9 @@ void main()
 	- [ ] ...
 - [ ] **SPARSE**
 	- [ ] inizializzatore COO
-	- [x] core _CSR_
 	- [ ] solver _CSR_
-		- [x] Conjugate gradient
-		- [x] Gauss-Sidel
 		- [ ] preconditioning?
 	- [ ] eigen
-		- [x] Lanczos
 		- [ ] Arnoldi
 		- [ ] Metodo delle Potenze
 	- [ ] core _BSR_
@@ -261,13 +232,7 @@ void main()
 		- [ ] transpose-free quasi-minimal residual (`tfqmr`)
 -->
 
-<!-- v0.4-beta
-- fixed convertion from int to unsigned int
-- better memory menagement and code cleanup
-- initial error handling through enum
-- 
--->
-
+<!-- --------------------------------------------------------------------------------- -->
 
 <!-- v0.3-beta
 - [x] **CORE**
@@ -294,4 +259,55 @@ void main()
 		- [x] LU(P) decomposition (_nml_)
 	- [x] matrix norms
 	- [x] vector product `vec3 * vec3`
+-->
+
+
+<!-- v0.4-beta
+- [x] fixed convertion from int to unsigned int
+- [x] better memory menagement and code cleanup
+- [x] initial error handling through enum
+- [x] mettere ifndef in SLAP.h, in maniera tale che non devo rifarlo per tutti i file header che includo all'interno?
+- [x] Plotter BIL per visualizzare le sezioni della libreria single-header
+- [x] Sistemare l'ordine e i nomi dei file .h
+	- [x] separare le cartelle dei solutori e la scomposizione delle matrici
+	- [x] mettere le routine per la decomposizione in una cartella apposita e separarle dalle routine per la soluzione (separare `mat_decomp_lup` da `mat_solve_lup`)
+- [x] benchmark
+	- [x] confronto con Python/Scipy
+- [x] **CORE**
+	- [x] error handling
+- [x] **BASIC OPERATIONS**
+	- [x] multiplication
+		- [x] Strassen
+- [x] **DECOMPOSITION**
+	- [x] LUp: updated with scale on rows
+	- [x] Cholesky factorization
+	- [x] Singular Value Decomposition (SVD)
+		- [x] Rango numerico tramite SVD
+	- [x] Principal Component Analysis (PCA)
+- [x] **SOLVER**
+	- [x] QR decomposition
+		- [x] devo solamente implementare la routine che risolve il sistema
+	- [x] Conjugate Gradient: control if matrix is SPD
+- [x] **EIGEN**
+	- [x] QR decomposition
+		- [x] Valori di default per tolleranza/iterazioni e shift di Rayleigh in eigen_qr (eigen_qr.h)
+	- [x] inverse method
+	- [x] subspace itereration
+		- [x] test sugli autovalori
+		- [x] il test sugli autovettori non passa al 100%
+		- [x] controllo sulla matrice $S$ per calcolare gli autovalori in casi (+lam -lam)
+- [x] **ADVANCED OPERATIONS**
+	- [x] inverse
+		- [x] pseudoinversa di Moore-Penrose (aggiunta in `SVD`)
+	- [x] positive defined check
+		- [x] Cholesky
+	- [x] norms
+		- [x] mat_norm_Frobenius ha ancora memory leak e formula errata: fa tmp = mat_transpose(m); tmp = mat_mul(m, tmp); perdendo il primo puntatore, esegue un prodotto $O(n^3)$ inutile e restituisce $\Vert{}A\Vert{}_F^2$ invece della radice quadrata. Va sostituita con un ciclo lineare $O(n^2)$ su m->data e sqrt(sum).
+- [x] **SPARSE**
+	- [x] core _CSR_
+	- [x] solver _CSR_
+		- [x] Conjugate gradient
+		- [x] Gauss-Sidel
+	- [x] eigen
+		- [x] Lanczos
 -->

@@ -8,7 +8,7 @@
 #include <math.h>
 
 /*****************************/
-#define SLAP_VERSION "0.4-beta"
+#define SLAP_VERSION "0.5-beta"
 /*****************************/
 
 #ifndef MRC_SLAP

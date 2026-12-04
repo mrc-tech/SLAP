@@ -11,13 +11,11 @@
 #define SLAP_VERSION "0.4-beta"
 /*****************************/
 
+#ifndef MRC_SLAP
+#define MRC_SLAP
+
 // INITIAL DEFs:
 // --- BEGIN: defs.h ---
-#ifndef SLAP_DEFS
-#define SLAP_DEFS
-
-
-
 #include <float.h> // <-- FONDAMENTALE per i limiti numerici
 
 /* Platform detection */
@@ -85,11 +83,6 @@
 
 
 
-
-#define SWAP(a,b) \
-	TYPE _temp = a; \
-	a = b; \
-	b = _temp;
 
 #define SLAP_SWAP(a, b)         \
 	do {                        \
@@ -210,9 +203,6 @@ void slap_perror(const char *prefix)
 }
 
 //#endif /* SLAP_IMPLEMENTATION */
-
-
-#endif /* SLAP_DEFS */
 // --- END: defs.h ---
 
 // CORE:
@@ -222,9 +212,6 @@ void slap_perror(const char *prefix)
 	data type definition
 	basic type is defined through TYPE preprocessor definition
 */
-#ifndef SLAP_DATATYPE
-#define SLAP_DATATYPE
-
 #include <stdarg.h> // for variable argument list ("va_list")
 
 
@@ -388,9 +375,6 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...)
 #endif
 
 
-
-
-#endif // SLAP_DATATYPE
 // --- END: datatype.h ---
 // --- BEGIN: basicops.h ---
 /*
@@ -400,10 +384,6 @@ mat* mat_init_DOS(unsigned int num_rows, unsigned int num_cols, ...)
 	TODO:
 		- extract row/column
 */
-#ifndef SLAP_BASICOPS
-#define SLAP_BASICOPS
-
-
 
 
 void mat_print(const mat* matrix)
@@ -675,16 +655,11 @@ mat* mat_eye(unsigned int size)
 }
 
 
-
-
-#endif // SLAP_BASICOPS
 // --- END: basicops.h ---
 // --- BEGIN: strmod.h ---
 /*
 	matrix structure modification
 */
-#ifndef SLAP_STRMOD
-#define SLAP_STRMOD
 
 
 mat* mat_remcol(const mat *m, unsigned int col)
@@ -1007,8 +982,6 @@ mat *mat_vcat(const mat *m1, const mat *m2)
 }
 
 
-
-#endif // SLAP_STRMOD
 // --- END: strmod.h ---
 
 // DECOMPOSITIONS:
@@ -1022,222 +995,8 @@ mat *mat_vcat(const mat *m1, const mat *m2)
 		L : is a lower diagonal matrix, with all the elements of the first diagonal = 1
 		U : is an upper diagonal matrix
 */
-#ifndef SLAP_LUP
-#define SLAP_LUP
 
-// --- BEGIN: Gauss.h ---
-/*
-	Gauss Elimination
-	Gaussian and Gauss-Jordan elimination (ANSI C89)
-*/
-#ifndef SLAP_GAUSS
-#define SLAP_GAUSS
-
-
-
-int mat_row_smul_r(mat *m, unsigned int row, TYPE num)
-{
-	unsigned int i;
-	if(row >= m->n_rows){
-//		SLAP_FERROR(CANNOT_ROW_MULTIPLY, row, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_cols; i++) m->data[row*m->n_cols+i] *= num;
-	return 1;
-}
-
-int mat_col_smul_r(mat *m, unsigned int col, TYPE num)
-{
-	unsigned int i;
-	if(col >= m->n_cols){
-//		SLAP_FERROR(CANNOT_COL_MULTIPLY, row, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+col] *= num;
-	return 1;
-}
-
-
-int mat_row_addrow_r(mat *m, unsigned int where, unsigned int row, TYPE multiplier)
-{
-	unsigned int i = 0;
-	if(where >= m->n_rows || row >= m->n_rows){
-//		SLAP_ERROR(CANNOT_ADD_TO_ROW, multiplier, row, where, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_cols; i++) m->data[where*m->n_cols+i] += multiplier * m->data[row*m->n_cols+i];
-	return 1;
-}
-
-
-int mat_row_swap_r(mat *m, unsigned int row1, unsigned int row2)
-{
-	// swap two rows of matrix m
-	unsigned int i;
-	TYPE tmp;
-	if(row1 >= m->n_rows || row2 >= m->n_rows){
-//		SLAP_ERROR(CANNOT_SWAP_ROWS, row1, row2, m->num_rows);
-		return 0;
-	}
-	for(i=0; i<m->n_cols; i++){
-		tmp = m->data[row2*m->n_cols+i];
-		m->data[row2*m->n_cols+i] = m->data[row1*m->n_cols+i];
-		m->data[row1*m->n_cols+i] = tmp;
-	}
-	return 1;
-}
-
-
-// Finds the first non-zero element on the col column, under the row row.
-// Used to determine the pivot
-// If not pivot is found, returns -1
-SLAP_INLINE int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
-{
-	unsigned int i;
-	for(i=row; i<m->n_rows; i++) if(fabs(m->data[i*m->n_cols+col]) > SLAP_ALMOST_ZERO) return i;
-	return -1;
-}
-
-// Find the max element from the column "col" under the row "row"
-// This is needed to pivot in Gauss-Jordan elimination
-// Return the maximum pivot for numerical stability. If pivot is not found, return -1
-int mat_pivot_maxid(const mat *m, unsigned int col, unsigned int row)
-{
-	unsigned int i;
-	int maxi;
-	TYPE micol;
-	TYPE max = fabs(m->data[row*m->n_cols+col]);
-	maxi = row;
-	for(i=row; i<m->n_rows; i++){
-		micol = fabs(m->data[i*m->n_cols+col]);
-		if(micol > max){
-			max = micol;
-			maxi = i;
-		}
-	}
-	return(max < SLAP_ALMOST_ZERO) ? -1 : maxi;
-}
-
-
-// Retrieves the matrix in Row Echelon form using Gauss Elimination (Row Echelon Form (REF))
-mat *mat_GaussJordan(const mat *m)
-{
-	mat *r;
-	unsigned int i=0, j=0, k;
-	int pivot;
-	
-	r = mat_copy(m);
-	if(!r) return NULL;
-	
-	while(j < r->n_cols && i < r->n_rows){
-		// Find the pivot - the first non-zero entry in the first column of the matrix
-		pivot = mat_pivot_maxid(r, j, i);
-		if(pivot<0){ // All elements on the column are zeros
-			j++; // Move to the next column without doing anything
-			continue;
-		}
-		/* ATTENZIONE!!! si fa un cast da int a unsigned int (possibile overflow?) */
-		if(pivot != (int)i) mat_row_swap_r(r, i, pivot); // We interchange rows moving the pivot to the first row that doesn't have already a pivot in place
-		mat_row_smul_r(r, i, 1.0/r->data[i*r->n_cols+j]); // Multiply each element in the pivot row by the inverse of the pivot
-		for(k=i+1; k<r->n_rows; k++){
-			if(SLAP_FABS(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
-				mat_row_addrow_r(r, k, i, -(r->data[k*r->n_cols+j])); // We add multiplies of the pivot so every element on the column equals 0
-			}
-		}
-		i++; j++;
-	}
-	return r;
-}
-
-
-
-// ----------------------------------------------------------------------------------------
-
-mat *mat_ref(const mat *m)
-{
-	// eliminazione di Gauss -> Row Echelon Form
-	mat *res;
-	unsigned int lead_row, col, r, c, pivot_row;
-	TYPE max_val, val, factor;
-	
-	res = mat_copy(m);
-	if(!res) return NULL;
-	
-	lead_row = 0;
-	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
-		/* Partial pivoting */
-		pivot_row = lead_row;
-		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
-		for(r=lead_row+1; r<res->n_rows; r++){
-			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS (non ritorna TYPE?)
-			if(val > max_val){ max_val = val; pivot_row = r; } // prende il pivot nella riga in cui c'e' il valore massimo
-		}
-        if(max_val < SLAP_MIN_COEF) continue; // praticamente una riga nulla
-		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
-        /* Eliminate entries below pivot */
-		for(r=lead_row+1; r<res->n_rows; r++){
-			factor = res->data[r * res->n_cols + col] / res->data[lead_row * res->n_cols + col];
-			res->data[r * res->n_cols + col] = (TYPE)0.0;
-			for(c=col+1; c<res->n_cols; c++){
-				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
-			}
-		}
-		lead_row++;
-	}
-	
-	SLAP_SET_ERR(SLAP_OK);
-	return res;
-}
-
-mat *mat_rref(const mat *m)
-{
-	// vero Gauss-Jordan -> Reduced Row Echelon Form, 
-	// con pivot normalizzati a 1 e zeri sia sopra che sotto
-	// A CHE SERVE? dovrebbe tornare sempre una matrice identita'...
-	mat *res;
-	unsigned int lead_row, col, r, c, pivot_row;
-	TYPE max_val, val, pivot_val, factor;
-	
-	res = mat_copy(m);
-	if(!res) return NULL;
-	
-	lead_row = 0;
-	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
-		pivot_row = lead_row;
-		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
-		for(r=lead_row+1; r<res->n_rows; r++){
-			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS
-			if(val > max_val){ max_val = val; pivot_row = r; }
-		}
-		if(max_val < SLAP_MIN_COEF) continue;
-		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
-        /* Normalize pivot row */
-		pivot_val = res->data[lead_row * res->n_cols + col];
-		res->data[lead_row * res->n_cols + col] = (TYPE)1.0;
-		for(c=col+1; c<res->n_cols; c++) res->data[lead_row * res->n_cols + c] /= pivot_val;
-        /* Eliminate entries both above and below pivot */
-		for(r=0; r<res->n_rows; r++){
-			if(r == lead_row) continue;
-			factor = res->data[r * res->n_cols + col];
-			if(fabs(factor) < SLAP_ALMOST_ZERO) continue; // ATTENZIONE A FABS
-			res->data[r * res->n_cols + col] = (TYPE)0.0;
-			for(c=col+1; c<res->n_cols; c++){
-				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
-			}
-		}
-		lead_row++;
-	}
-	
-	SLAP_SET_ERR(SLAP_OK);
-	return res;
-}
-
-
-
-
-
-#endif // SLAP_GAUSS
-// --- END: Gauss.h ---
+//#include "Gauss.h" // for the Gaussian elimination routines solvebkw??
 
 
 typedef struct _mat_lup {
@@ -1273,81 +1032,75 @@ void mat_lup_free(mat_lup* lu)
 }
 
 
-int mat_setdiag(mat *m, TYPE value)
-{
-	// Sets all elements of the matrix to given value
-	unsigned int i;
-	if(m->n_rows != m->n_cols){ /* SLAP_ERROR(CANNOT_SET_DIAG, value); */ return 0; }
-	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+i] = value;
-	return 1;
-}
 
-
-int mat_absmaxr(const mat *m, unsigned int k)
-{
-	// Finds the id of the max on the column (starting from k -> num_rows)
-	unsigned int i;
-	TYPE max = fabs(m->data[k*m->n_cols+k]);
-	int maxIdx = k;
-	for(i=k+1; i<m->n_rows; i++){
-		if(fabs(m->data[i*m->n_cols+k]) > max){
-			max = fabs(m->data[i*m->n_cols+k]);
-			maxIdx = i;
-		}
-	}
-	return maxIdx;
-}
-
-
-mat_lup* mat_lup_solve(const mat *m)
+mat_lup* mat_decomp_lup(const mat *m)
 {
 	// perform the LU(P) factorization
 	mat_lup *lu;
 	unsigned int n, i, j, k, pivot_row;
-	TYPE max_val, val, factor;
-	TYPE norm_A, sing_tol;
+	TYPE max_scaled, scaled_val, val, factor;
+	TYPE *row_scale; // scala per ogni riga
+	TYPE norm_A, sing_tol; // per la tolleranza
+	
 	if(!m){ SLAP_SET_ERR(SLAP_ERR_NULL); return NULL; }
-	if(m->n_rows != m->n_cols){
-//		SLAP_ERROR(CANNOT_LU_MATRIX_SQUARE, m->num_rows, m-> num_cols);
-		SLAP_SET_ERR(SLAP_ERR_DIM);
-		return NULL;
-	}
+	if(m->n_rows != m->n_cols){ SLAP_SET_ERR(SLAP_ERR_DIM); return NULL; }
 	
 	n = m->n_rows;
-	lu = (mat_lup *)malloc(sizeof(mat_lup));
-	if(!lu){ SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
+	lu = (mat_lup*)malloc(sizeof(mat_lup));
+	row_scale = (TYPE *)malloc(n * sizeof(TYPE));
+	if(!lu || !row_scale){ free(lu); free(row_scale); SLAP_SET_ERR(SLAP_ERR_MEM); return NULL; }
 	
-	lu->L = mat_eye(m->n_rows); // mat_new(m->n_rows, m->n_rows); ?? tanto e' sempre quadrata...
+	lu->L = mat_eye(n); // mat_new(m->n_rows, m->n_rows); ?? tanto e' sempre quadrata...
 	lu->U = mat_copy(m);
-	lu->P = mat_eye(m->n_rows);
+	lu->P = mat_eye(n);
 	lu->num_permutations = 0;
-	if(!lu->L || !lu->U || !lu->P){ mat_lup_free(lu); return NULL; }
+	if(!lu->L || !lu->U || !lu->P){ free(row_scale); mat_lup_free(lu); return NULL; }
+	
+	/* Calcola il fattore di scala (massimo valore assoluto) di ogni riga */
+	for(i=0; i<n; i++){
+		row_scale[i] = (TYPE)0.0;
+		for(j=0; j<n; j++){
+			val = SLAP_FABS(m->data[i*n + j]);
+			if(val > row_scale[i]) row_scale[i] = val;
+		}
+		/* Se una riga e' interamente nulla, la matrice e' singolare */
+		if(row_scale[i] <= SLAP_ALMOST_ZERO){
+			free(row_scale); mat_lup_free(lu);
+			SLAP_SET_ERR(SLAP_ERR_SINGULAR);
+			return NULL;
+		}
+	}
 	
 	/* Prima del ciclo for(k=0; ...), calcola il massimo elemento assoluto di m (norma infinito/max) */
 	norm_A = (TYPE)0.0;
-	for(i=0; i<n*n; i++){ val = SLAP_FABS(m->data[i]); if(val>norm_A) norm_A = val; }
+	for(i=0; i<n; i++) for(j=0; j<n; j++){ val = SLAP_FABS(m->data[j*n+i]) / row_scale[i]; if(val>norm_A) norm_A = val; }
 	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
 	
+	// eliminazione di Gauss con pivoting parziale scalato
 	for(k=0; k<m->n_cols; k++){
 		/* Partial pivoting */
 		// Retrieves the row with the biggest element for column (k)
 		pivot_row = k;
-		max_val = fabs(lu->U->data[k * n + k]); // ATTENZIONE A FABS
-		for(i=k+1; i<m->n_rows; i++){
-			val = fabs(lu->U->data[i * n + k]); // ATTENZIONE A FABS
-			if(val > max_val){ max_val = val; pivot_row = i; }
+		max_scaled = SLAP_FABS(lu->U->data[k*n + k]) / row_scale[k]; // massimo valore scalato
+		for(i=k+1; i<n; i++){
+			scaled_val = SLAP_FABS(lu->U->data[i*n + k]) / row_scale[i];
+			if(scaled_val > max_scaled){ max_scaled = scaled_val; pivot_row = i; }
 		}
-//		if(max_val < SLAP_ALMOST_ZERO){ // evita la divisione per zero
-		if(max_val < sing_tol){ // verifica se la matrice e' singolare
-//			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
+		/* Verifica singolarita' relativa alla scala della riga */
+//		if(max_scaled < SLAP_ALMOST_ZERO){ // evita la divisione per zero --- CON QUESTO NON PASSA IL TEST!!!
+//		if(max_scaled < (TYPE)n*SLAP_MIN_COEF){ // non so come mai, ma questo fa passare il test MI SA CHE ERA MEGLIO PRIMA
+		if(max_scaled < sing_tol){ // questo controllo mi sembra il migliore.
+			free(row_scale);
 			mat_lup_free(lu); // Evita il memory leak liberando la memoria prima di uscire
 			SLAP_SET_ERR(SLAP_ERR_SINGULAR); // errore: divisione per zero
+//			SLAP_ERROR(CANNOT_LU_MATRIX_DEGENERATE); // MOSTRARE ANCHE LA RIGA E COLONNA CHE HA FALLITO??
 			return NULL;
 		}
 		if(pivot_row != k){
 			// Pivots LU and P accordingly to the rule
 			mat_swaprows(lu->U, k, pivot_row);
 			mat_swaprows(lu->P, k, pivot_row);
+			SLAP_SWAP(row_scale[k], row_scale[pivot_row]); /* Scambia anche i fattori di scala */
 			for(j=0; j<k; j++) SLAP_SWAP(lu->L->data[k*m->n_rows+j], lu->L->data[pivot_row*m->n_rows+j]); /* Swap already computed columns of L */
 			lu->num_permutations++; // Keep the number of permutations to easily calculate the determinant sign afterwards
 		}
@@ -1358,7 +1111,7 @@ mat_lup* mat_lup_solve(const mat *m)
 			for(j=k+1; j<m->n_rows; j++) lu->U->data[i*m->n_rows+j] -= factor * lu->U->data[k*m->n_rows+j];
 		}
 	}
-//	mat_setdiag(L, 1.0); // set the diagonal to 1.0
+	free(row_scale);
 	SLAP_SET_ERR(SLAP_OK);
 	return lu;
 }
@@ -1393,6 +1146,7 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
 	
 	/* Backward substitution: U * x = y */
+	// METTERE FUNZIONI solvebkw??? Oppure e' meglio questa implementazione???
 	for(i=n; i-->0; ) {
 //		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
 		if(SLAP_FABS(lu->U->data[i*n+i]) < sing_tol){
@@ -1413,72 +1167,8 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 
 
 
-// Forward substitution algorithm
-// Solves the linear system L * x = b
-//
-// L is lower triangular matrix of size NxN
-// B is column matrix of size Nx1
-// x is the solution column matrix of size Nx1
-//
-// Note: In case L is not a lower triangular matrix, the algorithm will try to
-// select only the lower triangular part of the matrix L and solve the system
-// with it.
-//
-// Note: In case any of the diagonal elements (L[i][i]) are 0 the system cannot
-// be solved
-//
-// Note: This function is usually used with an L matrix from a LU decomposition
-mat *solvefwd_lu(const mat *L, const mat *b)
-{
-	mat *x = mat_new(L->n_cols, 1);
-	unsigned int i, j;
-	TYPE tmp;
-	for(i=0; i<L->n_cols; i++){
-		tmp = b->data[i*b->n_cols];
-		for(j=0; j<i; j++){
-			tmp -= L->data[i*L->n_cols+j] * x->data[j*x->n_cols];
-		}
-		x->data[i*x->n_cols] = tmp / L->data[i*L->n_cols+i];
-	}
-	return x;
-}
-
-// Back substition algorithm
-// Solves the linear system U *x = b
-//
-// U is an upper triangular matrix of size NxN
-// B is a column matrix of size Nx1
-// x is the solution column matrix of size Nx1
-//
-// Note in case U is not an upper triangular matrix, the algorithm will try to
-// select only the upper triangular part of the matrix U and solve the system
-// with it
-//
-// Note: In case any of the diagonal elements (U[i][i]) are 0 the system cannot
-// be solved
-mat *solvebck_lu(const mat *U, const mat *b)
-{
-	mat *x = mat_new(U->n_cols, 1);
-	unsigned int i = U->n_cols, j;
-	TYPE tmp;
-	while(i-- > 0){
-		tmp = b->data[i*b->n_cols];
-		for(j=i; j<U->n_cols; j++) tmp -= U->data[i*U->n_cols+j] * x->data[j*x->n_cols];
-		x->data[i*x->n_cols] = tmp / U->data[i*U->n_cols+i];
-	}
-	return x;
-}
-
-
-
-mat *solve_lu(const mat_lup *lu, const mat *b)
-{
-	// A CHE SERVE QUESTA FUNZIONE? E' UN REFUSO?
-	// sarebbe meglio "mat_solve_lup" come nome
-	return mat_solve_lup(lu, b);
-}
 /* VECCHIA VERSIONE:
-mat *solve_lu(const mat_lup *lu, const mat* b)
+mat *mat_solve_lup(const mat_lup *lu, const mat* b)
 {
 	mat *Pb, *x, *y;
 	if(lu == NULL){
@@ -1500,19 +1190,13 @@ mat *solve_lu(const mat_lup *lu, const mat* b)
 }*/
 
 
-
-
-
-#endif // SLAP_LUP
-
 // --- END: LUp.h ---
 // --- BEGIN: QR.h ---
 /*
 	QR decomposition via Modified Gram-Schmidt
 */
-#ifndef SLAP_QR
-#define SLAP_QR
 
+//#include "Gauss.h" solvebkw??
 
 
 typedef struct _mat_qr {
@@ -1577,7 +1261,8 @@ void mat_qr_free(mat_qr *qr)
 //	return qr;
 //}
 
-mat_qr* mat_qr_solve(const mat *m) 
+
+mat_qr* mat_decomp_qr(const mat *m) 
 {
 	mat_qr *qr;
 	unsigned int i, j, k;
@@ -1688,7 +1373,8 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 		qtb[j] = sum;
 	}
 	
-	/* Backward substitution: R * x = Q^T * b */
+	/* Backward substitution: R * x = Q^T * b */ // METTERE LA FUNZIONE SOLVE_BKW???
+	// METTERE FUNZIONI solvebkw??? Oppure e' meglio questa implementazione???
 	for(i=cols; i-->0; ){
 		if(SLAP_FABS(qr->R->data[i * cols + i]) < SLAP_ALMOST_ZERO){
 			mat_free(x);
@@ -1747,7 +1433,6 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 //}
 
 
-#endif // SLAP_QR
 // --- END: QR.h ---
 // --- BEGIN: Cholesky.h ---
 /*
@@ -1757,8 +1442,6 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 		A : symmetric positive-definite (SPD) square matrix
 		L : lower triangular matrix with strictly positive diagonal entries
 */
-#ifndef SLAP_CHOLESKY
-#define SLAP_CHOLESKY
 
 
 /*
@@ -1767,7 +1450,7 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
  * Restituisce NULL e imposta slap_errno se A non e' quadrata,
  * non e' simmetrica oppure non e' definita positiva.
  */
-mat* mat_chol_solve(const mat *A)
+mat* mat_decomp_Chol(const mat *A)
 {
 	mat *L; // matrice triangolare inferiore (output)
 	unsigned int n, i, j, k;
@@ -1827,7 +1510,7 @@ mat* mat_chol_solve(const mat *A)
 /*
  * Risolve il sistema lineare A * x = b sfruttando A = L * L^T.
  */
-mat* mat_solve_chol(const mat *L, const mat *b)
+mat* mat_solve_Chol(const mat *L, const mat *b)
 {
 	mat *x;
 	TYPE *y;
@@ -1860,6 +1543,7 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 
 	/* 2. Sostituzione all'indietro: L^T * x = y
 	 * Si accede a (L^T)_{i,j} = L_{j,i} senza allocare la trasposta */
+	// USARE solvebkw???
 	for (i = n; i-- > 0; ) {
 		sum = y[i];
 		for (j = i + 1; j < n; j++) sum -= L->data[j * n + i] * x->data[j];
@@ -1874,8 +1558,6 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 
 
 
-
-#endif /* SLAP_CHOLESKY */
 // --- END: Cholesky.h ---
 // --- BEGIN: SVD.h ---
 /*
@@ -1887,8 +1569,6 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 		S : k x 1 column vector of non-negative singular values (sorted descending)
 		V : n x k matrix with orthonormal columns
 */
-#ifndef SLAP_SVD
-#define SLAP_SVD
 
 #define SLAP_SVD_MAX_SWEEPS 64
 
@@ -1979,7 +1659,7 @@ static void slap_svd_complete_basis_(mat *Wt, unsigned int start_row)
 /*
  * Calcola la Thin SVD di A: A = U * diag(S) * V^T.
  */
-mat_svd* mat_svd_solve(const mat *A)
+mat_svd* mat_decomp_svd(const mat *A)
 {
 	mat_svd *svd;
 	mat *Wt, *Vt;
@@ -2298,7 +1978,7 @@ mat* mat_pinv(const mat *A, TYPE tol)
 	unsigned int m, n, k, r, c, j;
 	TYPE thresh, inv_s, sum;
 
-	svd = mat_svd_solve(A);
+	svd = mat_decomp_svd(A);
 	if (!svd) return NULL;
 
 	m = svd->U->n_rows;
@@ -2332,7 +2012,6 @@ mat* mat_pinv(const mat *A, TYPE tol)
 }
 
 
-#endif /* SLAP_SVD */
 // --- END: SVD.h ---
 // --- BEGIN: PCA.h ---
 /*
@@ -2346,7 +2025,7 @@ mat* mat_pinv(const mat *A, TYPE tol)
 		5. Proiezione (scores):              Z = X_norm * V_r  (M x r)
 		6. Ricostruzione:                    X_hat = (Z * V_r^T) * scale + mean
 	
-	dipende da mat_svd, mat_svd_solve e mat_svd_free
+	dipende da mat_svd, mat_decomp_svd e mat_svd_free
 	
 	100% ANSI C89: dichiarazioni a inizio blocco, compatibile anche con compilatori 
 	datati/DOS come il resto della libreria.   
@@ -2360,8 +2039,6 @@ mat* mat_pinv(const mat *A, TYPE tol)
 	
 	Segno deterministico: normalizzazione convenzionale del segno degli autovettori.
 */
-#ifndef SLAP_PCA
-#define SLAP_PCA
 
 
 typedef struct _mat_pca {
@@ -2526,9 +2203,9 @@ mat_pca* mat_pca_fit(const mat *X, unsigned int n_components, short standardize)
 	}
 
 	/* 3. Decomposizione ai valori singolari Thin SVD: X_norm = U * diag(S) * V^T */
-	svd = mat_svd_solve(X_norm);
+	svd = mat_decomp_svd(X_norm);
 	mat_free(X_norm); /* X_norm non serve piu' */
-	if(!svd){ mat_pca_free(pca); return NULL; } /* slap_errno e' gia' stato impostato da mat_svd_solve */
+	if(!svd){ mat_pca_free(pca); return NULL; } /* slap_errno e' gia' stato impostato da mat_decomp_svd */
 
 	/* 4. Calcolo della varianza totale su TUTTI i k_max valori singolari */
 	total_var = (TYPE)0.0;
@@ -2707,40 +2384,35 @@ TYPE mat_pca_reconstruction_mse(const mat *X, const mat *X_hat)
 }
 
 
-#endif /* SLAP_PCA */
 // --- END: PCA.h ---
 
 // OPERATIONS:
-// --- BEGIN: FUN.h ---
-/*
-	matrix functions
-*/
-#ifndef SLAP_FUN
-#define SLAP_FUN
-
 // --- BEGIN: mul.h ---
 // --- efficient matrix multiplication ---
 
-mat* mat_mul_cache1(const mat* m1, const mat* m2)
-{
-	// multiply two matrices
-	// cache optimization with loop interchanging
-	mat *m;
-	unsigned int r, c, i;
-	if(!m1 || !m2){ SLAP_FAIL(SLAP_ERR_NULL, "mat_mul_cache1", "m1 or m2 is NULL"); return NULL; }
-	if(m1->n_cols != m2->n_rows){ SLAP_FAIL(SLAP_ERR_DIM, "mat_mul_cache1", "incompatible dimensions"); return NULL; }
-	m = mat_new(m1->n_rows, m2->n_cols); // also set all values to zero
-	if(!m) return NULL;
-	for(r=0; r<m->n_rows; r++){
-		for(i=0; i<m1->n_cols; i++){ // swapped with the for below
-			for(c=0; c<m->n_cols; c++){
-				m->data[r*m->n_cols+c] += m1->data[r*m1->n_cols+i] * m2->data[i*m2->n_cols+c];
-			}
-		}
-	}
-	SLAP_SUCCESS();
-	return m;
-}
+/* mat_mul_cache1 (mul.h): Era il primo prototipo di ottimizzazione cache, 
+ormai completamente superato da mat_mul (che ha in più lo skip sugli zeri) 
+e da mat_mul_blocked / mat_mul_Winograd. */
+//mat* mat_mul_cache1(const mat* m1, const mat* m2)
+//{
+//	// multiply two matrices
+//	// cache optimization with loop interchanging
+//	mat *m;
+//	unsigned int r, c, i;
+//	if(!m1 || !m2){ SLAP_FAIL(SLAP_ERR_NULL, "mat_mul_cache1", "m1 or m2 is NULL"); return NULL; }
+//	if(m1->n_cols != m2->n_rows){ SLAP_FAIL(SLAP_ERR_DIM, "mat_mul_cache1", "incompatible dimensions"); return NULL; }
+//	m = mat_new(m1->n_rows, m2->n_cols); // also set all values to zero
+//	if(!m) return NULL;
+//	for(r=0; r<m->n_rows; r++){
+//		for(i=0; i<m1->n_cols; i++){ // swapped with the for below
+//			for(c=0; c<m->n_cols; c++){
+//				m->data[r*m->n_cols+c] += m1->data[r*m1->n_cols+i] * m2->data[i*m2->n_cols+c];
+//			}
+//		}
+//	}
+//	SLAP_SUCCESS();
+//	return m;
+//}
 
 
 int mat_mul_Hadamard_r(mat* A, mat* B)
@@ -2756,6 +2428,7 @@ int mat_mul_Hadamard_r(mat* A, mat* B)
 }
 
 
+// --- END: mul.h ---
 // --- BEGIN: mul_Strassen.h ---
 /*
 	Strassen Matrix Multiplication (ANSI C89)
@@ -3497,8 +3170,6 @@ mat* mat_mul_Winograd(const mat *m1, const mat *m2)
 
 #endif /* SLAP_STRASSEN */
 // --- END: mul_Strassen.h ---
-
-// --- END: mul.h ---
 // --- BEGIN: det.h ---
 
 TYPE mat_det(const mat *m)
@@ -3509,7 +3180,7 @@ TYPE mat_det(const mat *m)
 	
 //	if (m->n_rows != m->n_cols) return 0.0; // Solo matrici quadrate LO CONTROLLA LUP_SOLVE
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 	if(!lu) return (TYPE)0.0; // Matrice singolare (non invertibile/degenere)
 	
 	det = (lu->num_permutations % 2 == 0) ? (TYPE)1.0 : (TYPE)-1.0; // Se il numero di permutazioni delle righe e' dispari, il segno si inverte
@@ -3532,8 +3203,8 @@ TYPE mat_det_Chol(const mat *m)
 	mat *L;
 
 	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_det_Chol", "input matrix is NULL"); return (TYPE)0.0; }
-	L = mat_chol_solve(m);
-	if(!L) return (TYPE)0.0; /* Se mat_chol_solve fallisce, conserva il codice e il messaggio originali */
+	L = mat_decomp_Chol(m);
+	if(!L) return (TYPE)0.0; /* Se mat_decomp_Chol fallisce, conserva il codice e il messaggio originali */
 
 	n = L->n_rows;
 	for(i=0; i<n; i++) prod *= L->data[i * n + i]; // prodotto degli elementi della diagonale
@@ -3558,7 +3229,7 @@ mat *mat_inv(const mat *m)
 	unsigned int n, col, i, j;
 	TYPE sum;
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 	if (!lu) return NULL;
 	
 	n = m->n_rows;
@@ -3609,7 +3280,7 @@ mat* mat_inv(const mat *m)
 	unsigned int i, j;
 	TYPE sum;
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 //	if(m->n_rows != m->n_cols) return NULL; GIA' CONTROLLATO DA LUP_SOLVE
 	if(!lu) return NULL; // Matrice singolare
 	
@@ -3747,7 +3418,6 @@ mat* vec_prod(const mat *u, const mat *v) // CHIAMARE LA FUNZIONE "cross" ??????
 	return w;
 }
 // --- END: vec_prod.h ---
-
 // --- BEGIN: SPD.h ---
 /*
  * Verifica se la matrice A e' Simmetrica Definita Positiva (SPD).
@@ -3788,7 +3458,7 @@ short mat_is_spd(const mat *A)
 	}
 
 	/* Verifica definitiva O(n^3 / 3) tramite Cholesky */
-	L = mat_chol_solve(A);
+	L = mat_decomp_Chol(A);
 	if(!L){ SLAP_SET_ERR(SLAP_OK); return 0; }
 
 	mat_free(L);
@@ -3797,16 +3467,273 @@ short mat_is_spd(const mat *A)
 }
 // --- END: SPD.h ---
 
-#endif // SLAP_FUN
-// --- END: FUN.h ---
+// SOLVERS:
+// --- BEGIN: solvefwd.h ---
+/*
+	metodi che risolvono sistemi lineari dati da matrici
+	L: Lower triangular
+	U: Upper triangular
+*/
+
+
+// Forward substitution algorithm
+// Solves the linear system L * x = b
+//
+// L is lower triangular matrix of size NxN
+// B is column matrix of size Nx1
+// x is the solution column matrix of size Nx1
+//
+// Note: In case L is not a lower triangular matrix, the algorithm will try to
+// select only the lower triangular part of the matrix L and solve the system
+// with it.
+//
+// Note: In case any of the diagonal elements (L[i][i]) are 0 the system cannot
+// be solved
+//
+// Note: This function is usually used with an L matrix from a LU decomposition
+mat *solvefwd_lu(const mat *L, const mat *b)
+{
+	mat *x = mat_new(L->n_cols, 1);
+	unsigned int i, j;
+	TYPE tmp;
+	for(i=0; i<L->n_cols; i++){
+		tmp = b->data[i*b->n_cols];
+		for(j=0; j<i; j++){
+			tmp -= L->data[i*L->n_cols+j] * x->data[j*x->n_cols];
+		}
+		x->data[i*x->n_cols] = tmp / L->data[i*L->n_cols+i];
+	}
+	return x;
+}
+
+// Back substition algorithm
+// Solves the linear system U *x = b
+//
+// U is an upper triangular matrix of size NxN
+// B is a column matrix of size Nx1
+// x is the solution column matrix of size Nx1
+//
+// Note in case U is not an upper triangular matrix, the algorithm will try to
+// select only the upper triangular part of the matrix U and solve the system
+// with it
+//
+// Note: In case any of the diagonal elements (U[i][i]) are 0 the system cannot
+// be solved
+mat *solvebck_lu(const mat *U, const mat *b)
+{
+	mat *x = mat_new(U->n_cols, 1);
+	unsigned int i = U->n_cols, j;
+	TYPE tmp;
+	while(i-- > 0){
+		tmp = b->data[i*b->n_cols];
+		for(j=i; j<U->n_cols; j++) tmp -= U->data[i*U->n_cols+j] * x->data[j*x->n_cols];
+		x->data[i*x->n_cols] = tmp / U->data[i*U->n_cols+i];
+	}
+	return x;
+}
+
+
+// --- END: solvefwd.h ---
+// --- BEGIN: Gauss.h ---
+/*
+	Gauss Elimination
+	Gaussian and Gauss-Jordan elimination (ANSI C89)
+*/
+#ifndef SLAP_GAUSS // QUESTO VIENE CHIAMATO PIU' VOLTE ????
+#define SLAP_GAUSS
+
+
+
+int mat_row_smul_r(mat *m, unsigned int row, TYPE num)
+{
+	unsigned int i;
+	if(row >= m->n_rows){
+//		SLAP_FERROR(CANNOT_ROW_MULTIPLY, row, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_cols; i++) m->data[row*m->n_cols+i] *= num;
+	return 1;
+}
+
+int mat_col_smul_r(mat *m, unsigned int col, TYPE num)
+{
+	unsigned int i;
+	if(col >= m->n_cols){
+//		SLAP_FERROR(CANNOT_COL_MULTIPLY, row, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_rows; i++) m->data[i*m->n_cols+col] *= num;
+	return 1;
+}
+
+
+int mat_row_addrow_r(mat *m, unsigned int where, unsigned int row, TYPE multiplier)
+{
+	unsigned int i = 0;
+	if(where >= m->n_rows || row >= m->n_rows){
+//		SLAP_ERROR(CANNOT_ADD_TO_ROW, multiplier, row, where, m->num_rows);
+		return 0;
+	}
+	for(i=0; i<m->n_cols; i++) m->data[where*m->n_cols+i] += multiplier * m->data[row*m->n_cols+i];
+	return 1;
+}
+
+
+// Finds the first non-zero element on the col column, under the row row.
+// Used to determine the pivot
+// If not pivot is found, returns -1
+SLAP_INLINE int mat_pivot_id(const mat *m, unsigned int col, unsigned int row)
+{
+	unsigned int i;
+	for(i=row; i<m->n_rows; i++) if(fabs(m->data[i*m->n_cols+col]) > SLAP_ALMOST_ZERO) return i;
+	return -1;
+}
+
+// Find the max element from the column "col" under the row "row"
+// This is needed to pivot in Gauss-Jordan elimination
+// Return the maximum pivot for numerical stability. If pivot is not found, return -1
+int mat_pivot_maxid(const mat *m, unsigned int col, unsigned int row)
+{
+	unsigned int i;
+	int maxi;
+	TYPE micol;
+	TYPE max = fabs(m->data[row*m->n_cols+col]);
+	maxi = row;
+	for(i=row; i<m->n_rows; i++){
+		micol = fabs(m->data[i*m->n_cols+col]);
+		if(micol > max){
+			max = micol;
+			maxi = i;
+		}
+	}
+	return(max < SLAP_ALMOST_ZERO) ? -1 : maxi;
+}
+
+
+// Retrieves the matrix in Row Echelon form using Gauss Elimination (Row Echelon Form (REF))
+// Superata da mat_ref e mat_rref (che usano pivoting scalato e gestiscono meglio slap_errno). !!!
+mat *mat_GaussJordan(const mat *m)
+{
+	mat *r;
+	unsigned int i=0, j=0, k;
+	int pivot;
+	
+	r = mat_copy(m);
+	if(!r) return NULL;
+	
+	while(j < r->n_cols && i < r->n_rows){
+		// Find the pivot - the first non-zero entry in the first column of the matrix
+		pivot = mat_pivot_maxid(r, j, i);
+		if(pivot<0){ // All elements on the column are zeros
+			j++; // Move to the next column without doing anything
+			continue;
+		}
+		/* ATTENZIONE!!! si fa un cast da int a unsigned int (possibile overflow?) */
+		if(pivot != (int)i) mat_swaprows(r, i, pivot); // We interchange rows moving the pivot to the first row that doesn't have already a pivot in place
+		mat_row_smul_r(r, i, 1.0/r->data[i*r->n_cols+j]); // Multiply each element in the pivot row by the inverse of the pivot
+		for(k=i+1; k<r->n_rows; k++){
+			if(SLAP_FABS(r->data[k*r->n_cols+j]) > SLAP_ALMOST_ZERO){
+				mat_row_addrow_r(r, k, i, -(r->data[k*r->n_cols+j])); // We add multiplies of the pivot so every element on the column equals 0
+			}
+		}
+		i++; j++;
+	}
+	return r;
+}
+
+
+
+// ----------------------------------------------------------------------------------------
+
+mat *mat_ref(const mat *m)
+{
+	// eliminazione di Gauss -> Row Echelon Form
+	mat *res;
+	unsigned int lead_row, col, r, c, pivot_row;
+	TYPE max_val, val, factor;
+	
+	res = mat_copy(m);
+	if(!res) return NULL;
+	
+	lead_row = 0;
+	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
+		/* Partial pivoting */
+		pivot_row = lead_row;
+		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
+		for(r=lead_row+1; r<res->n_rows; r++){
+			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS (non ritorna TYPE?)
+			if(val > max_val){ max_val = val; pivot_row = r; } // prende il pivot nella riga in cui c'e' il valore massimo
+		}
+        if(max_val < SLAP_MIN_COEF) continue; // praticamente una riga nulla
+		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
+        /* Eliminate entries below pivot */
+		for(r=lead_row+1; r<res->n_rows; r++){
+			factor = res->data[r * res->n_cols + col] / res->data[lead_row * res->n_cols + col];
+			res->data[r * res->n_cols + col] = (TYPE)0.0;
+			for(c=col+1; c<res->n_cols; c++){
+				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
+			}
+		}
+		lead_row++;
+	}
+	
+	SLAP_SET_ERR(SLAP_OK);
+	return res;
+}
+
+mat *mat_rref(const mat *m)
+{
+	// vero Gauss-Jordan -> Reduced Row Echelon Form, 
+	// con pivot normalizzati a 1 e zeri sia sopra che sotto
+	// A CHE SERVE? dovrebbe tornare sempre una matrice identita'...
+	mat *res;
+	unsigned int lead_row, col, r, c, pivot_row;
+	TYPE max_val, val, pivot_val, factor;
+	
+	res = mat_copy(m);
+	if(!res) return NULL;
+	
+	lead_row = 0;
+	for(col=0; col<res->n_cols && lead_row<res->n_rows; col++){
+		pivot_row = lead_row;
+		max_val = fabs(res->data[lead_row * res->n_cols + col]); // ATTENZIONE A FABS
+		for(r=lead_row+1; r<res->n_rows; r++){
+			val = fabs(res->data[r * res->n_cols + col]); // ATTENZIONE A FABS
+			if(val > max_val){ max_val = val; pivot_row = r; }
+		}
+		if(max_val < SLAP_MIN_COEF) continue;
+		if(pivot_row != lead_row) mat_swaprows(res, lead_row, pivot_row);
+        /* Normalize pivot row */
+		pivot_val = res->data[lead_row * res->n_cols + col];
+		res->data[lead_row * res->n_cols + col] = (TYPE)1.0;
+		for(c=col+1; c<res->n_cols; c++) res->data[lead_row * res->n_cols + c] /= pivot_val;
+        /* Eliminate entries both above and below pivot */
+		for(r=0; r<res->n_rows; r++){
+			if(r == lead_row) continue;
+			factor = res->data[r * res->n_cols + col];
+			if(fabs(factor) < SLAP_ALMOST_ZERO) continue; // ATTENZIONE A FABS
+			res->data[r * res->n_cols + col] = (TYPE)0.0;
+			for(c=col+1; c<res->n_cols; c++){
+				res->data[r * res->n_cols + c] -= factor * res->data[lead_row * res->n_cols + c];
+			}
+		}
+		lead_row++;
+	}
+	
+	SLAP_SET_ERR(SLAP_OK);
+	return res;
+}
+
+
+
+
+
+#endif // SLAP_GAUSS
+// --- END: Gauss.h ---
 // --- BEGIN: conjgrad.h ---
 /*
 	Conjugate gradient solver
 */
-#ifndef SLAP_CONJ_GRAD
-#define SLAP_CONJ_GRAD
-
-SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
 
 
 mat* mat_conjgrad(const mat *A, const mat *b)
@@ -3932,6 +3859,8 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 }
 
 
+//SLAP_INLINE TYPE first_member(mat *m){ return m->data[0]; }
+//
 //mat* mat_conjgrad(mat *A, mat *b) // forse dovrei usare const mat* ...
 //{
 //	// solve linear system A*x=b with conjugate gradient method
@@ -3960,18 +3889,42 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 //}
 
 
-#endif // SLAP_CONJ_GRAD
 // --- END: conjgrad.h ---
+// --- BEGIN: LUp.h ---
 
-// SOLVERS:
+
+mat *solve_lu(const mat *m, const mat *b)
+{
+	// sarebbe meglio "mat_solve_lup" come nome
+	mat_lup *lu = mat_decomp_lup(m);
+	if(!lu) return NULL; // GESTIRE MEGLIO L'ERRORE?
+	mat *x = mat_solve_lup(lu, b);
+	mat_lup_free(lu); // libera memoria per non avere memory-leak
+	return x;
+}
+
+
+
+// --- END: LUp.h ---
+// --- BEGIN: QR.h ---
+
+mat *solve_qr(const mat *m, const mat *b)
+{
+	// sarebbe meglio "mat_solve_lup" come nome
+	mat_qr *qr = mat_decomp_qr(m);
+	if(!qr) return NULL; // GESTIRE MEGLIO L'ERRORE?
+	mat *x = mat_solve_qr(qr, b);
+	mat_qr_free(qr); // libera memoria per non avere memory-leak
+	return x;
+}
+
+// --- END: QR.h ---
 
 // EIGEN:
 // --- BEGIN: eigen_qr.h ---
 /*
 	Eigen-analysis using QR decomposition
 */
-#ifndef SLAP_EIGEN_QR
-#define SLAP_EIGEN_QR
 
 
 mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
@@ -4007,12 +3960,12 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 		if(i>0 && (i%10)==0 && SLAP_FABS(mu) <= tol) mu = SLAP_FABS(A->data[(n-1)*n+(n-2)]) + (TYPE)0.5;
 		for(r=0; r<n; r++) A->data[r*n+r] -= mu;
 		
-		qr = mat_qr_solve(A);
+		qr = mat_decomp_qr(A);
 		if(!qr){
 			/* Se A - mu*I e' singolare, ritenta senza shift */
 			for(r=0; r<n; r++) A->data[r * n + r] += mu;
 			mu = (TYPE)0.0;
-			qr = mat_qr_solve(A);
+			qr = mat_decomp_qr(A);
 			if(!qr){ mat_free(A); return NULL; }
 		}
 		A_next = mat_mul(qr->R, qr->Q); // new A matrix for i-th step
@@ -4056,15 +4009,11 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 }
 
 
-#endif // SLAP_EIGEN_QR
 // --- END: eigen_qr.h ---
 // --- BEGIN: eigen_iterative.h ---
 /*
 	Eigen-analysis using iterative methods
 */
-#ifndef SLAP_EIGEN_ITERATIVE
-#define SLAP_EIGEN_ITERATIVE
-
 
 
 
@@ -4262,7 +4211,7 @@ static void slap_small_nullvec_(unsigned int k, const TYPE *S, TYPE lambda,
 Invece di calcolare gli autovalori uno alla volta con la deflazione (che accumula errori numerici 
 su matrici non simmetriche), la Subspace Iteration evolve contemporaneamente un blocco di $k$ vettori 
 ortonormali $V \in \mathbb{R}^{n \times k}$ applicando ripetutamente $Z = A V$ e ri-ortogonalizzando 
-con la tua mat_qr_solve.
+con la tua mat_decomp_qr.
 
 Restituisce i $k$ autovalori dominanti (in modulo) e, opzionalmente, la matrice $n \times k$ dei 
 corrispondenti autovettori (esatti per matrici simmetriche; base di Schur per matrici generiche).
@@ -4307,7 +4256,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 			V->data[i * k + j] = (i == j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i + j + 1);
 		}
 	}
-	qr = mat_qr_solve(V);
+	qr = mat_decomp_qr(V);
 	mat_free(V);
 	if (!qr) { mat_free(eigvals); free(S); return NULL; }
 	V = qr->Q;
@@ -4347,7 +4296,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 		}
 
 		/* Ortonormalizzazione di Z -> nuovo V */
-		qr = mat_qr_solve(Z);
+		qr = mat_decomp_qr(Z);
 		mat_free(Z);
 		if (!qr) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
 		mat_free(V);
@@ -4509,7 +4458,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //
 //	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
 //	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
-//	qr = mat_qr_solve(V);
+//	qr = mat_decomp_qr(V);
 //	mat_free(V);
 //	if(!qr){ mat_free(eigvals); free(S); return NULL; }
 //	V = qr->Q;
@@ -4560,7 +4509,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //		}
 //
 //		/* Ortonormalizzazione di Z -> nuovo V */
-//		qr = mat_qr_solve(Z);
+//		qr = mat_decomp_qr(Z);
 //		mat_free(Z);
 //		if(!qr){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
 //		mat_free(V);
@@ -4705,7 +4654,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //
 //	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
 //	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
-//	qr = mat_qr_solve(V);
+//	qr = mat_decomp_qr(V);
 //	mat_free(V);
 //	if(!qr){ mat_free(eigvals); free(S); return NULL; }
 //	V = qr->Q;
@@ -4755,7 +4704,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //		}
 //
 //		/* Ortonormalizzazione di Z -> nuovo V */
-//		qr = mat_qr_solve(Z);
+//		qr = mat_decomp_qr(Z);
 //		mat_free(Z);
 //		if(!qr){
 //			mat_free(V);
@@ -4860,7 +4809,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //            V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
 //        }
 //    }
-//    qr = mat_qr_solve(V);
+//    qr = mat_decomp_qr(V);
 //    mat_free(V);
 //    if(!qr){ mat_free(eigvals); return NULL; }
 //    V = qr->Q;
@@ -4885,7 +4834,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //        }
 //
 //        /* Ortonormalizzazione di Z -> nuovo V */
-//        qr = mat_qr_solve(Z);
+//        qr = mat_decomp_qr(Z);
 //        mat_free(Z);
 //        if(!qr){ mat_free(V); mat_free(eigvals); return NULL; }
 //        mat_free(V);
@@ -4913,7 +4862,6 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 
 
 
-#endif // SLAP_EIGEN_ITERATIVE
 // --- END: eigen_iterative.h ---
 // --- BEGIN: eigen_inverse_method.h ---
 /*
@@ -4953,7 +4901,7 @@ TYPE eigen_inverse_method(const mat *A, TYPE shift, mat *eigenvec_out,
     for (i = 0; i < n; i++) A_shifted->data[i * n + i] -= shift;
 
     /* Fattorizzazione LU eseguita una sola volta */
-    lu = mat_lup_solve(A_shifted);
+    lu = mat_decomp_lup(A_shifted);
     mat_free(A_shifted);
     if (!lu) return (TYPE)0.0; /* Se singolare, 'shift' e' gia' un autovalore esatto */
 
@@ -5021,8 +4969,6 @@ TYPE eigen_inverse_method(const mat *A, TYPE shift, mat *eigenvec_out,
 /*
 	Compressed Sparse Row (CSR) matrix format and basic sparse solvers
 */
-#ifndef SLAP_SPARSE
-#define SLAP_SPARSE
 
 
 typedef struct _matsp {
@@ -5474,12 +5420,8 @@ mat* matsp_gauss_seidel(const matsp *A, const mat *b, TYPE tol, unsigned int max
 	return NULL;
 }
 
-
-#endif /* SLAP_SPARSE */
 // --- END: sparse.h ---
 // --- BEGIN: eigen_Lancsoz.h ---
-#ifndef SLAP_EIGEN_LANCSOZ
-#define SLAP_EIGEN_LANCSOZ
 
 /*
  * Funzione ausiliaria interna: verifica se la matrice sparsa CSR 'A' e' simmetrica.
@@ -5945,13 +5887,12 @@ mat* matsp_eigen_lanczos(const matsp *A, unsigned int k, unsigned int max_krylov
 	return eigvals;
 }
 
-#endif /* SLAP_EIGEN_LANCSOZ */
 // --- END: eigen_Lancsoz.h ---
 
 
 // UTILITIES:
 // --- BEGIN: utils.h ---
-#ifndef SLAP_UTILS
+#ifndef SLAP_UTILS // non so se viene chiamato piu' volte
 #define SLAP_UTILS
 
 #include <stdio.h> // per "FILE"
@@ -6014,29 +5955,27 @@ mat* mat_fromfilename(const char *file)
 		- Normal distribution sampler (Box-Muller based)
 		- Reliable random generator (research)
 */
-#ifndef SLAP_RANDOM
-#define SLAP_RANDOM
 
 
 
 
 
-#endif // SLAP_RANDOM
+
+
+
+
 // --- END: random.h ---
 // --- BEGIN: constant.h ---
 /*
 	scientific constants
 */
-#ifndef SLAP_CONSTANTS
-#define SLAP_CONSTANTS
-
 #define PI 3.14159265359
 #define E  2.718281828459045
 #define FI 1.61803398875 // golden ratio
 
-#endif // SLAP_CONSTANTS
+// METTERE UN ifndef PER NON SOVRASCRIVERE NIENTE DI IMPORTANTE???
+
 // --- END: constant.h ---
 
 
-
-
+#endif /* MRC_SLAP */
