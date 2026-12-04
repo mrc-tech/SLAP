@@ -13,7 +13,7 @@ int main()
 	
 	// int i, j;
 	mat *A, *tmp;
-	mat *B, *C, *D;
+	mat *B;/*, *C, *D;*/
 	mat *u, *v;
 	
 	printf("mat_transpose        : ");
@@ -45,19 +45,17 @@ int main()
 	
 	
 	printf("mat_mul_Strassen     : ");
-	A = mat_init(3,3, (double[]){1,2,3,4,5,6,7,8,9});
-	B = mat_init(3,3, (double[]){1,2,3,4,5,6,7,8,9});
-	C = mat_mul(A, B);
-	D = mat_mul_Strassen(A, B);
-	if(mat_equal(C,D, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	A = mat_eye(200); // se e' minore di 128 usa mat_mul
+	B = mat_mul_Strassen(A, A); // il risultato e' la matrice identita': B=A
+	if(mat_equal(A,B, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	printf("mat_mul_Winograd     : ");
-	D = mat_mul_Winograd(A, B);
-	if(mat_equal(C,D, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	B = mat_mul_Winograd(A, A);
+	if(mat_equal(A,B, 1e-50)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	
 	
 	
 	mat_free(A); mat_free(tmp);
-	mat_free(C); mat_free(D);
+	// mat_free(C); mat_free(D);
 	// mat_free(B);
 	// printf("\npress a key to exit...");
 	// getch();

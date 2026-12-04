@@ -1,0 +1,3 @@
+Leak nei test stessi: espressioni annidate come mat_equal(mat_mul(A, A), tmp, 0) perdono il puntatore restituito da mat_mul
+. Salvare i risultati temporanei in variabili e liberarli ti permette di lanciare la suite sotto AddressSanitizer (-fsanitize=address) o Valgrind per certificare che SLAP non perda un singolo byte
+.
