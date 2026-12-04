@@ -9,7 +9,7 @@
 		5. Proiezione (scores):              Z = X_norm * V_r  (M x r)
 		6. Ricostruzione:                    X_hat = (Z * V_r^T) * scale + mean
 	
-	dipende da mat_svd, mat_svd_solve e mat_svd_free
+	dipende da mat_svd, mat_decomp_svd e mat_svd_free
 	
 	100% ANSI C89: dichiarazioni a inizio blocco, compatibile anche con compilatori 
 	datati/DOS come il resto della libreria.   
@@ -187,9 +187,9 @@ mat_pca* mat_pca_fit(const mat *X, unsigned int n_components, short standardize)
 	}
 
 	/* 3. Decomposizione ai valori singolari Thin SVD: X_norm = U * diag(S) * V^T */
-	svd = mat_svd_solve(X_norm);
+	svd = mat_decomp_svd(X_norm);
 	mat_free(X_norm); /* X_norm non serve piu' */
-	if(!svd){ mat_pca_free(pca); return NULL; } /* slap_errno e' gia' stato impostato da mat_svd_solve */
+	if(!svd){ mat_pca_free(pca); return NULL; } /* slap_errno e' gia' stato impostato da mat_decomp_svd */
 
 	/* 4. Calcolo della varianza totale su TUTTI i k_max valori singolari */
 	total_var = (TYPE)0.0;

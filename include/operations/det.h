@@ -7,7 +7,7 @@ TYPE mat_det(const mat *m)
 	
 //	if (m->n_rows != m->n_cols) return 0.0; // Solo matrici quadrate LO CONTROLLA LUP_SOLVE
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 	if(!lu) return (TYPE)0.0; // Matrice singolare (non invertibile/degenere)
 	
 	det = (lu->num_permutations % 2 == 0) ? (TYPE)1.0 : (TYPE)-1.0; // Se il numero di permutazioni delle righe e' dispari, il segno si inverte
@@ -30,8 +30,8 @@ TYPE mat_det_Chol(const mat *m)
 	mat *L;
 
 	if(!m){ SLAP_FAIL(SLAP_ERR_NULL, "mat_det_Chol", "input matrix is NULL"); return (TYPE)0.0; }
-	L = mat_chol_solve(m);
-	if(!L) return (TYPE)0.0; /* Se mat_chol_solve fallisce, conserva il codice e il messaggio originali */
+	L = mat_decomp_Chol(m);
+	if(!L) return (TYPE)0.0; /* Se mat_decomp_Chol fallisce, conserva il codice e il messaggio originali */
 
 	n = L->n_rows;
 	for(i=0; i<n; i++) prod *= L->data[i * n + i]; // prodotto degli elementi della diagonale

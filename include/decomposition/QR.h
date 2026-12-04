@@ -67,8 +67,8 @@ void mat_qr_free(mat_qr *qr)
 //	return qr;
 //}
 
-// CHIAMARE mat_decomp_qr !!!
-mat_qr* mat_qr_solve(const mat *m) 
+
+mat_qr* mat_decomp_qr(const mat *m) 
 {
 	mat_qr *qr;
 	unsigned int i, j, k;
@@ -180,6 +180,7 @@ mat *mat_solve_qr(const mat_qr *qr, const mat *b)
 	}
 	
 	/* Backward substitution: R * x = Q^T * b */ // METTERE LA FUNZIONE SOLVE_BKW???
+	// METTERE FUNZIONI solvebkw??? Oppure e' meglio questa implementazione???
 	for(i=cols; i-->0; ){
 		if(SLAP_FABS(qr->R->data[i * cols + i]) < SLAP_ALMOST_ZERO){
 			mat_free(x);

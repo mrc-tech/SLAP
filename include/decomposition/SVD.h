@@ -97,7 +97,7 @@ static void slap_svd_complete_basis_(mat *Wt, unsigned int start_row)
 /*
  * Calcola la Thin SVD di A: A = U * diag(S) * V^T.
  */
-mat_svd* mat_svd_solve(const mat *A)
+mat_svd* mat_decomp_svd(const mat *A)
 {
 	mat_svd *svd;
 	mat *Wt, *Vt;
@@ -416,7 +416,7 @@ mat* mat_pinv(const mat *A, TYPE tol)
 	unsigned int m, n, k, r, c, j;
 	TYPE thresh, inv_s, sum;
 
-	svd = mat_svd_solve(A);
+	svd = mat_decomp_svd(A);
 	if (!svd) return NULL;
 
 	m = svd->U->n_rows;

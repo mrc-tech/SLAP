@@ -45,8 +45,7 @@ void mat_lup_free(mat_lup* lu)
 
 
 
-// CHIAMARE mat_decomp_lup !!!
-mat_lup* mat_lup_solve(const mat *m)
+mat_lup* mat_decomp_lup(const mat *m)
 {
 	// perform the LU(P) factorization
 	mat_lup *lu;
@@ -159,6 +158,7 @@ mat *mat_solve_lup(const mat_lup *lu, const mat *b)
 	sing_tol = SLAP_MIN_COEF * ((TYPE)1.0 + norm_A);
 	
 	/* Backward substitution: U * x = y */
+	// METTERE FUNZIONI solvebkw??? Oppure e' meglio questa implementazione???
 	for(i=n; i-->0; ) {
 //		if(SLAP_FABS(lu->U->data[i*n+i]) < SLAP_ALMOST_ZERO){
 		if(SLAP_FABS(lu->U->data[i*n+i]) < sing_tol){

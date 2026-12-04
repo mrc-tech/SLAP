@@ -1,9 +1,9 @@
 /*
 Matrice Simmetrica Definita Positiva (SPD) densa: 
-Cholesky (mat_chol_solve) — massimo della velocità e massima precisione.
+Cholesky (mat_decomp_Chol) — massimo della velocità e massima precisione.
 
 Matrice quadrata generica (caso standard): 
-LUP (mat_lup_solve) — veloce, stabile grazie al pivoting parziale scalato, 
+LUP (mat_decomp_lup) — veloce, stabile grazie al pivoting parziale scalato, 
 ottimo compromesso generale.
 
 Matrice rettangolare ($m \neq n$) o quasi singolare / rango incompleto: 
@@ -124,19 +124,19 @@ static double measure_solver(int method_id, const mat *A, const mat *b,
 
 		switch (method_id) {
 			case 0: {
-				mat_lup *lu = mat_lup_solve(A);
+				mat_lup *lu = mat_decomp_lup(A);
 				x = mat_solve_lup(lu, b);
 				mat_lup_free(lu);
 				break;
 			}
 			case 1: {
-				mat *L = mat_chol_solve(A);
+				mat *L = mat_decomp_Chol(A);
 				x = mat_solve_chol(L, b);
 				mat_free(L);
 				break;
 			}
 			case 2: {
-				mat_qr *qr = mat_qr_solve(A);
+				mat_qr *qr = mat_decomp_qr(A);
 				x = mat_solve_qr(qr, b);
 				mat_qr_free(qr);
 				break;

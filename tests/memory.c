@@ -38,7 +38,7 @@ void QR()
 	mat *A = mat_init(3,3, (double[]){1,3,3,4,5,6,7,8,9});
 	mat_qr *qr;
 	
-	qr = mat_qr_solve(A);
+	qr = mat_decomp_qr(A);
 	
 	mat_qr_free(qr);
 	mat_free(A);

@@ -198,7 +198,7 @@ static void slap_small_nullvec_(unsigned int k, const TYPE *S, TYPE lambda,
 Invece di calcolare gli autovalori uno alla volta con la deflazione (che accumula errori numerici 
 su matrici non simmetriche), la Subspace Iteration evolve contemporaneamente un blocco di $k$ vettori 
 ortonormali $V \in \mathbb{R}^{n \times k}$ applicando ripetutamente $Z = A V$ e ri-ortogonalizzando 
-con la tua mat_qr_solve.
+con la tua mat_decomp_qr.
 
 Restituisce i $k$ autovalori dominanti (in modulo) e, opzionalmente, la matrice $n \times k$ dei 
 corrispondenti autovettori (esatti per matrici simmetriche; base di Schur per matrici generiche).
@@ -243,7 +243,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 			V->data[i * k + j] = (i == j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i + j + 1);
 		}
 	}
-	qr = mat_qr_solve(V);
+	qr = mat_decomp_qr(V);
 	mat_free(V);
 	if (!qr) { mat_free(eigvals); free(S); return NULL; }
 	V = qr->Q;
@@ -283,7 +283,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 		}
 
 		/* Ortonormalizzazione di Z -> nuovo V */
-		qr = mat_qr_solve(Z);
+		qr = mat_decomp_qr(Z);
 		mat_free(Z);
 		if (!qr) { mat_free(V); mat_free(eigvals); free(S); return NULL; }
 		mat_free(V);
@@ -445,7 +445,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //
 //	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
 //	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
-//	qr = mat_qr_solve(V);
+//	qr = mat_decomp_qr(V);
 //	mat_free(V);
 //	if(!qr){ mat_free(eigvals); free(S); return NULL; }
 //	V = qr->Q;
@@ -496,7 +496,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //		}
 //
 //		/* Ortonormalizzazione di Z -> nuovo V */
-//		qr = mat_qr_solve(Z);
+//		qr = mat_decomp_qr(Z);
 //		mat_free(Z);
 //		if(!qr){ mat_free(V); mat_free(eigvals); free(S); return NULL; }
 //		mat_free(V);
@@ -641,7 +641,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //
 //	/* Inizializza V con colonne linearmente indipendenti e ortonormalizza */
 //	for(i=0; i<n; i++) for(j=0; j<k; j++) V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
-//	qr = mat_qr_solve(V);
+//	qr = mat_decomp_qr(V);
 //	mat_free(V);
 //	if(!qr){ mat_free(eigvals); free(S); return NULL; }
 //	V = qr->Q;
@@ -691,7 +691,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //		}
 //
 //		/* Ortonormalizzazione di Z -> nuovo V */
-//		qr = mat_qr_solve(Z);
+//		qr = mat_decomp_qr(Z);
 //		mat_free(Z);
 //		if(!qr){
 //			mat_free(V);
@@ -796,7 +796,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //            V->data[i*k+j] = (i==j) ? (TYPE)1.0 : (TYPE)0.05 / (TYPE)(i+j+1);
 //        }
 //    }
-//    qr = mat_qr_solve(V);
+//    qr = mat_decomp_qr(V);
 //    mat_free(V);
 //    if(!qr){ mat_free(eigvals); return NULL; }
 //    V = qr->Q;
@@ -821,7 +821,7 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //        }
 //
 //        /* Ortonormalizzazione di Z -> nuovo V */
-//        qr = mat_qr_solve(Z);
+//        qr = mat_decomp_qr(Z);
 //        mat_free(Z);
 //        if(!qr){ mat_free(V); mat_free(eigvals); return NULL; }
 //        mat_free(V);

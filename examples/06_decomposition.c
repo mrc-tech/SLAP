@@ -13,7 +13,7 @@ int main()
 	
 	mat *A = mat_init(3, 3, a_data);
 	mat *b = mat_init(3, 1, b_data);
-	mat *L = mat_chol_solve(A);
+	mat *L = mat_decomp_Chol(A);
 	
 	if (L != NULL) {
 		mat *x = mat_solve_chol(L, b);

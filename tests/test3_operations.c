@@ -63,13 +63,13 @@ int main()
 	printf(OUTPUT_FORMAT, "Hilbert 5x5 LU");
 	x_exact = mat_init(5, 1, (TYPE[]){1, 1, 1, 1, 1});
 	b = mat_mul(H, x_exact);
-	lu = mat_lup_solve(H);
+	lu = mat_decomp_lup(H);
 	x = mat_solve_lup(lu, b);
 	if(mat_equal(x, x_exact, 1e-9)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_lup_free(lu); mat_free(x);
 
 	printf(OUTPUT_FORMAT, "Hilbert 5x5 QR");
-	qr = mat_qr_solve(H); // per Modified Gram-Schmidt su Hilbert 5x5 ($\kappa(H_5) \approx 4.8 \times 10^5$, errore atteso $\approx 10^{-7}$)
+	qr = mat_decomp_qr(H); // per Modified Gram-Schmidt su Hilbert 5x5 ($\kappa(H_5) \approx 4.8 \times 10^5$, errore atteso $\approx 10^{-7}$)
 	x = mat_solve_qr(qr, b);
 	if(mat_equal(x, x_exact, 1e-5)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_qr_free(qr); mat_free(x); mat_free(b); mat_free(x_exact); mat_free(H); mat_free(H_inv);
@@ -78,14 +78,14 @@ int main()
 	A = mat_init(3, 3, (TYPE[]){0, 1, 2, 1, 2, 3, 4, 5, 7}); // det = -1, ma A[0][0] = 0
 	b = mat_init(3, 1, (TYPE[]){5, 9, 23});
 	x_exact = mat_init(3, 1, (TYPE[]){1, 1, 2});
-	lu = mat_lup_solve(A);
+	lu = mat_decomp_lup(A);
 	x = mat_solve_lup(lu, b);
 	if(fabs(mat_det(A) - (-1.0)) < 1e-12 && mat_equal(x, x_exact, 1e-12)) printf("passed\n"); else printf("NOT PASSED!!!\n");
 	mat_lup_free(lu); mat_free(A); mat_free(b); mat_free(x); mat_free(x_exact);
 
 	printf(OUTPUT_FORMAT, "Not SPD (Cholesky)");
 	A = mat_init(2, 2, (TYPE[]){2, 3, 3, 2}); // simmetrica ma indefinita (autovalori 5 e -1)
-	if(mat_chol_solve(A) == NULL) printf("passed\n"); else printf("NOT PASSED!!!\n");
+	if(mat_decomp_Chol(A) == NULL) printf("passed\n"); else printf("NOT PASSED!!!\n");
 
 	printf(OUTPUT_FORMAT, "Not SPD (conjgrad)");
 	b = mat_init(2, 1, (TYPE[]){1, 1});

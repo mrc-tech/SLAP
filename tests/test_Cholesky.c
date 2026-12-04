@@ -43,9 +43,9 @@ static int test_spd_3x3(void)
 	b     = mat_init(3, 1, b_data);
 	x_exp = mat_init(3, 1, x_expected_data);
 
-	L = mat_chol_solve(A);
+	L = mat_decomp_Chol(A);
 	if (!L || slap_errno != SLAP_OK) {
-		fprintf(stderr, "  [FAIL] mat_chol_solve ha fallito inattesamente (errno=%d)\n", slap_errno);
+		fprintf(stderr, "  [FAIL] mat_decomp_Chol ha fallito inattesamente (errno=%d)\n", slap_errno);
 		ok = 0;
 		goto cleanup;
 	}
@@ -70,7 +70,7 @@ static int test_spd_3x3(void)
 	if (!ok) goto cleanup;
 
 	/* 1c. Verifica soluzione del sistema lineare A * x = b */
-	x = mat_solve_chol(L, b);
+	x = mat_solve_Chol(L, b);
 	if (!x || !mat_equal(x, x_exp, TEST_TOL)) {
 		fprintf(stderr, "  [FAIL] Soluzione x errata:\n");
 		mat_print(x);
@@ -123,9 +123,9 @@ static int test_crosscheck_4x4(void)
 	A  = mat_init(4, 4, a4_data);
 	b  = mat_init(4, 1, b4_data);
 
-	L      = mat_chol_solve(A);
-	lu     = mat_lup_solve(A);
-	x_chol = mat_solve_chol(L, b);
+	L      = mat_decomp_Chol(A);
+	lu     = mat_decomp_lup(A);
+	x_chol = mat_solve_Chol(L, b);
 	x_lup  = mat_solve_lup(lu, b);
 
 	if (!L || !lu || !x_chol || !x_lup) {
@@ -191,30 +191,30 @@ static int test_error_cases(void)
 	printf("Test 3: Verifica gestione errori (indefinita, singolare, asimmetrica, dim, NULL)...\n");
 
 	/* 3a. Puntatore NULL */
-	L = mat_chol_solve(NULL);
+	L = mat_decomp_Chol(NULL);
 	ASSERT_TRUE(L == NULL && slap_errno == SLAP_ERR_NULL, "Atteso SLAP_ERR_NULL su input NULL");
 
 	/* 3b. Matrice non quadrata */
 	M = mat_init(2, 3, rect_data);
-	L = mat_chol_solve(M);
+	L = mat_decomp_Chol(M);
 	mat_free(M);
 	ASSERT_TRUE(L == NULL && slap_errno == SLAP_ERR_DIM, "Atteso SLAP_ERR_DIM su matrice 2x3");
 
 	/* 3c. Matrice non simmetrica */
 	M = mat_init(2, 2, nonsym_data);
-	L = mat_chol_solve(M);
+	L = mat_decomp_Chol(M);
 	mat_free(M);
 	ASSERT_TRUE(L == NULL && slap_errno == SLAP_ERR_NOT_SPD, "Atteso SLAP_ERR_NOT_SPD su matrice asimmetrica");
 
 	/* 3d. Matrice simmetrica ma non definita positiva */
 	M = mat_init(2, 2, indef_data);
-	L = mat_chol_solve(M);
+	L = mat_decomp_Chol(M);
 	mat_free(M);
 	ASSERT_TRUE(L == NULL && slap_errno == SLAP_ERR_NOT_SPD, "Atteso SLAP_ERR_NOT_SPD su matrice indefinita");
 
 	/* 3e. Matrice simmetrica semidefinita positiva (diag_val == 0) */
 	M = mat_init(2, 2, semidef_data);
-	L = mat_chol_solve(M);
+	L = mat_decomp_Chol(M);
 	mat_free(M);
 	ASSERT_TRUE(L == NULL && slap_errno == SLAP_ERR_NOT_SPD, "Atteso SLAP_ERR_NOT_SPD su matrice singolare");
 

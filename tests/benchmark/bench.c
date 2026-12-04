@@ -145,14 +145,14 @@ int main(void) {
         /* 3. CHOLESKY + SOLVE */
         err = -1.0;
         {
-            mat *L = mat_chol_solve(SPD);
+            mat *L = mat_decomp_Chol(SPD);
             mat *x = mat_solve_chol(L, b);
             err = rel_residual(SPD, x, b);
             mat_free(x); mat_free(L);
         }
         for (r = 0; r < reps; r++) {
             t0 = now_sec();
-            mat *L = mat_chol_solve(SPD);
+            mat *L = mat_decomp_Chol(SPD);
             mat *x = mat_solve_chol(L, b);
             times[r] = (now_sec() - t0) * 1e3;
             mat_free(x); mat_free(L);
@@ -175,10 +175,10 @@ int main(void) {
         fprintf(fp, "SLAP,cg_solve,%u,%.6f,%.3e\n", n, median(times, reps), err);
 
         /* 5. QR */
-        mat_qr_free(mat_qr_solve(A));
+        mat_qr_free(mat_decomp_qr(A));
         for (r = 0; r < reps; r++) {
             t0 = now_sec();
-            mat_qr *qr = mat_qr_solve(A);
+            mat_qr *qr = mat_decomp_qr(A);
             times[r] = (now_sec() - t0) * 1e3;
             mat_qr_free(qr);
         }

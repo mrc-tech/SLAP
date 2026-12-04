@@ -36,12 +36,12 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 		if(i>0 && (i%10)==0 && SLAP_FABS(mu) <= tol) mu = SLAP_FABS(A->data[(n-1)*n+(n-2)]) + (TYPE)0.5;
 		for(r=0; r<n; r++) A->data[r*n+r] -= mu;
 		
-		qr = mat_qr_solve(A);
+		qr = mat_decomp_qr(A);
 		if(!qr){
 			/* Se A - mu*I e' singolare, ritenta senza shift */
 			for(r=0; r<n; r++) A->data[r * n + r] += mu;
 			mu = (TYPE)0.0;
-			qr = mat_qr_solve(A);
+			qr = mat_decomp_qr(A);
 			if(!qr){ mat_free(A); return NULL; }
 		}
 		A_next = mat_mul(qr->R, qr->Q); // new A matrix for i-th step

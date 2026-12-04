@@ -13,7 +13,7 @@
  * Restituisce NULL e imposta slap_errno se A non e' quadrata,
  * non e' simmetrica oppure non e' definita positiva.
  */
-mat* mat_chol_solve(const mat *A)
+mat* mat_decomp_Chol(const mat *A)
 {
 	mat *L; // matrice triangolare inferiore (output)
 	unsigned int n, i, j, k;
@@ -73,7 +73,7 @@ mat* mat_chol_solve(const mat *A)
 /*
  * Risolve il sistema lineare A * x = b sfruttando A = L * L^T.
  */
-mat* mat_solve_chol(const mat *L, const mat *b)
+mat* mat_solve_Chol(const mat *L, const mat *b)
 {
 	mat *x;
 	TYPE *y;
@@ -106,6 +106,7 @@ mat* mat_solve_chol(const mat *L, const mat *b)
 
 	/* 2. Sostituzione all'indietro: L^T * x = y
 	 * Si accede a (L^T)_{i,j} = L_{j,i} senza allocare la trasposta */
+	// USARE solvebkw???
 	for (i = n; i-- > 0; ) {
 		sum = y[i];
 		for (j = i + 1; j < n; j++) sum -= L->data[j * n + i] * x->data[j];

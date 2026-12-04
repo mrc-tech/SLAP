@@ -37,7 +37,7 @@ short mat_is_spd(const mat *A)
 	}
 
 	/* Verifica definitiva O(n^3 / 3) tramite Cholesky */
-	L = mat_chol_solve(A);
+	L = mat_decomp_Chol(A);
 	if(!L){ SLAP_SET_ERR(SLAP_OK); return 0; }
 
 	mat_free(L);

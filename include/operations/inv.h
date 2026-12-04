@@ -10,7 +10,7 @@ mat *mat_inv(const mat *m)
 	unsigned int n, col, i, j;
 	TYPE sum;
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 	if (!lu) return NULL;
 	
 	n = m->n_rows;
@@ -61,7 +61,7 @@ mat* mat_inv(const mat *m)
 	unsigned int i, j;
 	TYPE sum;
 	
-	lu = mat_lup_solve(m);
+	lu = mat_decomp_lup(m);
 //	if(m->n_rows != m->n_cols) return NULL; GIA' CONTROLLATO DA LUP_SOLVE
 	if(!lu) return NULL; // Matrice singolare
 	

@@ -35,7 +35,7 @@ TYPE eigen_inverse_method(const mat *A, TYPE shift, mat *eigenvec_out,
     for (i = 0; i < n; i++) A_shifted->data[i * n + i] -= shift;
 
     /* Fattorizzazione LU eseguita una sola volta */
-    lu = mat_lup_solve(A_shifted);
+    lu = mat_decomp_lup(A_shifted);
     mat_free(A_shifted);
     if (!lu) return (TYPE)0.0; /* Se singolare, 'shift' e' gia' un autovalore esatto */
 
