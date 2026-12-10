@@ -1,7 +1,7 @@
 // --- efficient matrix multiplication ---
 
 /* mat_mul_cache1 (mul.h): Era il primo prototipo di ottimizzazione cache, 
-ormai completamente superato da mat_mul (che ha in più lo skip sugli zeri) 
+ormai completamente superato da mat_mul (che ha in piu' lo skip sugli zeri) 
 e da mat_mul_blocked / mat_mul_Winograd. */
 //mat* mat_mul_cache1(const mat* m1, const mat* m2)
 //{

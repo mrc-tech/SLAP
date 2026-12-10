@@ -9,7 +9,7 @@ mat* eigen_qr(const mat *m, TYPE tolerance, unsigned int max_iter)
 	(autovalori reali), ma su matrici generiche con autovalori complessi coniugati 
 	(come una matrice di rotazione) gli elementi sottodiagonali oscillano senza mai andare a zero, 
 	consumando sempre tutte le max_iter iterazioni. 
-	Tienilo a mente nei test finché non aggiungerai la riduzione di Hessenberg e lo shift di Wilkinson. */
+	Tienilo a mente nei test finche' non aggiungerai la riduzione di Hessenberg e lo shift di Wilkinson. */
 	mat *A, *A_next, *diag;
 	mat_qr *qr;
 	TYPE mu, tol;

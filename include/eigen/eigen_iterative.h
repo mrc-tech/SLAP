@@ -551,9 +551,9 @@ mat* eigen_subspace_iter(const mat *A, unsigned int k, mat **eigenvecs_out, TYPE
 //			}
 //		}
 //	}
-//	/* A questo punto S è già triangolare superiore con gli autovalori ordinati 
-//	sulla diagonale (es. [5, -5]) e V è già ruotata nella base di Schur corrispondente, 
-//	quindi il blocco if (eigenvecs_out) { ... } successivo funzionerà senza alcuna altra modifica. */
+//	/* A questo punto S e' gia' triangolare superiore con gli autovalori ordinati 
+//	sulla diagonale (es. [5, -5]) e V e' gia' ruotata nella base di Schur corrispondente, 
+//	quindi il blocco if (eigenvecs_out) { ... } successivo funzionera' senza alcuna altra modifica. */
 //	
 //	/* Ricostruzione degli autovettori: per ogni lambda_j trova y_j di S, poi x_j = V * y_j */
 //	if(eigenvecs_out){

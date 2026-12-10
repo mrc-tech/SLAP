@@ -2,14 +2,14 @@
  * Trova l'autovalore piu' vicino a 'shift' (con shift = 0 trova il minimo in modulo)
  * e il relativo autovettore tramite Inverse Iteration.
 
-Con shift = 0.0, trova l'autovalore più piccolo in modulo ($\lambda_{\min}$), 
+Con shift = 0.0, trova l'autovalore piu' piccolo in modulo ($\lambda_{\min}$), 
 fondamentale ad esempio per stimare il numero di condizionamento 
 $\kappa(A) = \vert{}\lambda_{\max}\vert{} / \vert{}\lambda_{\min}\vert{}$ 
-o verificare la singolarità.
+o verificare la singolarita'.
 
-Con shift = sigma, trova l'autovalore più vicino a $\sigma$ e il suo autovettore.
+Con shift = sigma, trova l'autovalore piu' vicino a $\sigma$ e il suo autovettore.
 
-Poiché $(A - \sigma I)$ resta costante durante le iterazioni, 
+Poiche' $(A - \sigma I)$ resta costante durante le iterazioni, 
 la fattorizzazione LU viene eseguita una sola volta fuori dal ciclo.   
 
  */

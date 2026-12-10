@@ -34,13 +34,13 @@
 	morekeywords={mat,TYPE},
 	backgroundcolor=\color{black!5}, % set backgroundcolor
 	basicstyle=\footnotesize\ttfamily, % basic font setting
+	numberstyle=\footnotesize\ttfamily\color{gray}, % formato dei numeri a lato delle righe
 	frame=shadowbox,
 	tabsize=3,
 	breaklines= true, % va a capo automatico
 	numbers=left, % numera le righe
 	commentstyle=\color{gray}, % commenti grigi
 	stringstyle=\color{violet}, % string literal style
-	numberstyle=\footnotesize\ttfamily, %formato dei numeri a lato delle righe
 	keywordstyle=\bfseries, % style for keywords
 %	inputencoding=utf8,
 %    extendedchars=true
@@ -2678,25 +2678,45 @@ matrice aggiunta scala malissimo, con fattoriale $\mathcal{O}(N!)$ o $\mathcal{O
 %\lstinputlisting{../SLAP.h}
 %\VerbatimInput[fontsize=\footnotesize, numbers=left]{../SLAP.h}
 
+\lstset{
+	basicstyle=\tiny\ttfamily,
+	numberstyle=\tiny\ttfamily\color{gray},
+	backgroundcolor=\color{white},
+	}
+
 \lstinputlisting[caption=SLAP.h]{../include/SLAP.h}
 \lstinputlisting[caption=core/defs.h]{../include/core/defs.h}
 \lstinputlisting[caption=core/datatype.h]{../include/core/datatype.h}
 \lstinputlisting[caption=core/basicops.h]{../include/core/basicops.h}
 \lstinputlisting[caption=core/strmod.h]{../include/core/strmod.h}
-%\lstinputlisting[caption=solvers/LUp.h]{../include/solvers/LUp.h}
-%\lstinputlisting[caption=solvers/QR.h]{../include/solvers/QR.h}
-%\lstinputlisting[caption=solvers/conjgrad.h]{../include/solvers/conjgrad.h}
-%... mi sono rotto, non credo vada bene questa cosa...
 
-\lstinputlisting[caption=fun/FUN.h]{../include/fun/FUN.h}
-\lstinputlisting[caption=fun/mul.h]{../include/fun/mul.h}
-\lstinputlisting[caption=fun/det.h]{../include/fun/det.h}
-\lstinputlisting[caption=fun/inv.h]{../include/fun/inv.h}
-\lstinputlisting[caption=fun/exp.h]{../include/fun/exp.h}
-\lstinputlisting[caption=fun/norm.h]{../include/fun/norm.h}
-\lstinputlisting[caption=fun/vec\_prod.h]{../include/fun/vec_prod.h}
+\lstinputlisting[caption=decomposition/LUp.h]{../include/decomposition/LUp.h}
+\lstinputlisting[caption=decomposition/QR.h]{../include/decomposition/QR.h}
+\lstinputlisting[caption=decomposition/Cholesky.h]{../include/decomposition/Cholesky.h}
+\lstinputlisting[caption=decomposition/SVD.h]{../include/decomposition/SVD.h}
+\lstinputlisting[caption=decomposition/PCA.h]{../include/decomposition/PCA.h}
 
+\lstinputlisting[caption=solvers/solvefwd.h]{../include/solvers/solvefwd.h}
 \lstinputlisting[caption=solvers/Gauss.h]{../include/solvers/Gauss.h}
+\lstinputlisting[caption=solvers/LUp.h]{../include/solvers/LUp.h}
+\lstinputlisting[caption=solvers/QR.h]{../include/solvers/QR.h}
+\lstinputlisting[caption=solvers/conjgrad.h]{../include/solvers/conjgrad.h}
+
+\lstinputlisting[caption=operations/mul.h]{../include/operations/mul.h}
+\lstinputlisting[caption=operations/det.h]{../include/operations/det.h}
+\lstinputlisting[caption=operations/inv.h]{../include/operations/inv.h}
+\lstinputlisting[caption=operations/exp.h]{../include/operations/exp.h}
+\lstinputlisting[caption=operations/norm.h]{../include/operations/norm.h}
+\lstinputlisting[caption=operations/vec\_prod.h]{../include/operations/vec_prod.h}
+\lstinputlisting[caption=operations/conj.h]{../include/operations/conj.h}
+\lstinputlisting[caption=operations/SPD.h]{../include/operations/SPD.h}
+
+\lstinputlisting[caption=eigen/eigen\_qr.h]{../include/eigen/eigen_qr.h}
+\lstinputlisting[caption=eigen/eigen\_inverse\_method.h]{../include/eigen/eigen_inverse_method.h}
+\lstinputlisting[caption=eigen/eigen\_iterative.h, lastline=414]{../include/eigen/eigen_iterative.h}
+
+\lstinputlisting[caption=sparse/sparse.h]{../include/sparse/sparse.h}
+\lstinputlisting[caption=sparse/eigen\_Lancsoz.h]{../include/sparse/eigen_Lancsoz.h}
 
 \lstinputlisting[caption=utils/utils.h]{../include/utils/utils.h}
 \lstinputlisting[caption=utils/random.h]{../include/utils/random.h}

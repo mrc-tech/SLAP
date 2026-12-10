@@ -36,7 +36,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 //		rv->data[i] = b->data[i] - Ax->data[i];
 //		p->data[i] = rv->data[i]; // All'inizio, la direzione p_0 e' uguale al residuo r_0
 //	}
-//	mat_free(Ax); // Liberiamo subito Ax, non ci serve più
+//	mat_free(Ax); // Liberiamo subito Ax, non ci serve piu'
 	memcpy(rv->data, b->data, n*sizeof(TYPE));
 	memcpy(p->data,  b->data, n*sizeof(TYPE));
 	
@@ -51,7 +51,7 @@ mat* mat_conjgrad(const mat *A, const mat *b)
 	}
 	
 	/* controllo rapido $O(n)$ prima del ciclo per scartare subito matrici con elementi
-	diagonali $\le 0$ (condizione necessaria affinché una matrice sia SPD) */
+	diagonali $\le 0$ (condizione necessaria affinche' una matrice sia SPD) */
 //	for(i=0; i<n; i++){
 //		if(A->data[i*n + i] <= SLAP_MIN_COEF){
 //			SLAP_FAIL(SLAP_ERR_NOT_SPD, "mat_conjgrad", "non-positive diagonal entry");

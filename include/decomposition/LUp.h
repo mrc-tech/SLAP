@@ -3,7 +3,7 @@
 	
 	P * A = L * U
 		A : square matrix to be decomposed
-		P : represents any valid (row) permutation of the Identity I matrix, and it’s computed during the process
+		P : represents any valid (row) permutation of the Identity I matrix, and it's computed during the process
 		L : is a lower diagonal matrix, with all the elements of the first diagonal = 1
 		U : is an upper diagonal matrix
 */
